@@ -1,5 +1,5 @@
-import { createHingedLid } from './box-hinge.js?rev=f2e35d6e';
-import { boxHardware } from './box-motion.js?rev=8d65dae2';
+import { createHingedLid } from './box-hinge.js?rev=259a7240';
+import { boxHardware } from './box-motion.js?rev=995e6692';
 
 const clamp = (value, min = 0, max = 1) => Math.max(min, Math.min(max, value));
 const point = (x, y) => ({ x, y });

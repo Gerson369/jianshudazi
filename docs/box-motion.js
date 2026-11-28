@@ -16,33 +16,41 @@ function swing(time, start, duration) {
   return t > 0 && t < 1 ? Math.sin(Math.PI * t) ** 2 : 0;
 }
 
-function seatHeight(height) {
-  // The nested rims cushion the last part of travel. Angle and speed both reach zero at contact.
-  const seat = 0.13;
-  if (height >= seat) return height;
-  const u = unit(height / seat);
-  return seat * u * u * (2 - u);
-}
-
 function falling(height, velocity, age) {
-  // Preserve upward momentum on interruption while respecting the hinge's upper stop.
-  const toStop = Math.max(1e-8, 1 - height);
-  const gravity = velocity > 0 ? Math.max(GRAVITY, velocity * velocity / (2 * toStop)) : GRAVITY;
-  const impactSpeed = Math.sqrt(velocity * velocity + 2 * gravity * height);
-  const landing = (velocity + impactSpeed) / gravity;
-  if (age < landing) {
+  // Retain upward momentum on wake without lifting beyond the hinge stop.
+  const headroom = Math.max(1e-8, 1 - height);
+  const gravity = velocity > 0 ? Math.max(GRAVITY, velocity * velocity / (2 * headroom)) : GRAVITY;
+  const peak = height + velocity * velocity / (2 * gravity);
+  const brakeHeight = Math.min(.36, peak * .45);
+  const entrySpeed = Math.sqrt(2 * gravity * (peak - brakeHeight));
+  const entryTime = (velocity + entrySpeed) / gravity;
+  const brakeTime = 2 * brakeHeight / entrySpeed;
+  const landing = entryTime + brakeTime;
+
+  if (age < entryTime) {
     return {height: unit(height + velocity * age - gravity * age * age / 2),
-      velocity: velocity - gravity * age, landing, settle: 0};
+      velocity: velocity - gravity * age, landing};
   }
-  const afterContact = age - landing;
-  const t = afterContact / 85;
-  const rest = 1 - smooth((afterContact - 390) / 130);
-  return {height: 0, velocity: 0, landing, settle: HANDLE_LAG * impactSpeed * (1 + t) * Math.exp(-t) * rest};
+  if (age >= landing) return {height: 0, velocity: 0, landing};
+
+  // The rim damps the last part of travel. Match entry speed, then slow to rest.
+  const u = unit((age - entryTime) / brakeTime);
+  const remaining = 1 - u;
+  return {height: brakeHeight * remaining ** 3 * (1 + u),
+    velocity: -entrySpeed * remaining ** 2 * (1 + 2 * u), landing};
 }
 
-function hardware(height, velocity, latch, freeSwing) {
-  const lid = seatHeight(height);
-  return {height, velocity, lid, latch, handle: unit(.32 * lid - HANDLE_LAG * velocity + freeSwing)};
+function hardware(height, velocity, latch, freeSwing = 0) {
+  return {height, velocity, lid: height, latch, handle: unit(.32 * height - HANDLE_LAG * velocity + freeSwing)};
+}
+
+function lifting(progress, latch) {
+  const height = smooth(progress);
+  const speed = 6 * progress * (1 - progress) / RISE_TIME;
+  // Ease out of the original nested lip, retaining the established opening pose.
+  if (height >= .13) return hardware(height, speed, latch);
+  const u = height / .13;
+  return hardware(height * u * (2 - u), speed * u * (4 - 3 * u), latch);
 }
 
 function idleHardware(idle) {
@@ -56,23 +64,25 @@ function idleHardware(idle) {
   if (t < DROP) {
     const latch = smooth((t - RELEASE) / 300);
     const u = unit((t - LIFT) / RISE_TIME);
-    return hardware(smooth(u), 6 * u * (1 - u) / RISE_TIME, latch, 0);
+    return lifting(u, latch);
   }
   const age = t - DROP;
   const fall = falling(1, 0, age);
   const latch = 1 - smooth((age - fall.landing - 64) / 250);
-  return hardware(fall.height, fall.velocity, latch, fall.settle);
+  return hardware(fall.height, fall.velocity, latch);
 }
 
 export function boxHardware(idle, wakeIdle = 0, wakeAge = Infinity) {
   if (wakeIdle <= REST_DELAY || wakeAge >= 1500) return idleHardware(idle);
   const previous = idleHardware(wakeIdle);
+  // A closing lid is already waking up. Continue its exact descent through contact.
+  if (previous.velocity < 0) return idleHardware(wakeIdle + wakeAge);
   if (previous.height === 0) {
     return hardware(0, 0, previous.latch * (1 - smooth(wakeAge / 245)),
       previous.handle * (1 - smooth(wakeAge / 360)));
   }
   const fall = falling(previous.height, previous.velocity, wakeAge);
   const latch = previous.latch * (1 - smooth((wakeAge - fall.landing - 45) / 235));
-  return hardware(fall.height, fall.velocity, latch, fall.settle);
+  return hardware(fall.height, fall.velocity, latch);
 }
 

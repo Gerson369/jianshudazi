@@ -4,6 +4,7 @@ const W = 640, H = 520, CX = 320, CY = 238, FOCAL = 1800;
 const ELEVATION = 13 * Math.PI / 180, MAX_ANGLE = 21 * Math.PI / 180;
 const CE = Math.cos(ELEVATION), SE = Math.sin(ELEVATION);
 const bound = n => Math.max(0, Math.min(1, n));
+const smooth = n => { const t=bound(n); return t*t*(3-2*t); };
 const vec = (x,y,z) => ({x,y,z});
 
 function atDepth(px,py,z) {
@@ -341,21 +342,22 @@ function drawRearHinges(c) {
   }
 }
 function drawLidUnderside(c,g,move,angle,grain) {
-  // Underface visibility changes continuously as the front lip tips towards the viewer.
-  if(angle>ELEVATION-.03){
-    const p=projected(g.skirt,move);
-    polygon(c,p,'#747b62');
-    band(c,g.skirt,g.gasket,move,[98,105,86],-.11);
-    band(c,g.gasket,g.seat,move,[104,112,91],.07);
-    band(c,g.seat,g.rebate,move,[77,85,70],-.09);
-    const panel=projected(g.rebate,move);
-    const y=panel.map(v=>v.y);
-    const fill=c.createLinearGradient(35,Math.min(...y),555,Math.max(...y)+.1);
-    fill.addColorStop(0,'#535d4c');fill.addColorStop(.54,'#657059');fill.addColorStop(1,'#59644f');
-    polygon(c,panel,fill);addGrain(c,p,grain);
-  } else {
-    band(c,g.skirt,g.gasket,move,[93,102,82],-.16);
-  }
+  band(c,g.skirt,g.gasket,move,[93,102,82],-.16);
+  // The flat inset comes into view edge-on; its projected reveal starts at
+  // zero rather than switching the whole illustrated face at a fixed angle.
+  const visibility=smooth((Math.sin(angle-ELEVATION)+.016)/.055);
+  if(!visibility)return;
+  c.save();c.globalAlpha*=visibility;
+  const p=projected(g.skirt,move);
+  polygon(c,p,'#747b62');
+  band(c,g.skirt,g.gasket,move,[98,105,86],-.11);
+  band(c,g.gasket,g.seat,move,[104,112,91],.07);
+  band(c,g.seat,g.rebate,move,[77,85,70],-.09);
+  const panel=projected(g.rebate,move),ys=panel.map(v=>v.y);
+  const fill=c.createLinearGradient(35,Math.min(...ys),555,Math.max(...ys)+.1);
+  fill.addColorStop(0,'#535d4c');fill.addColorStop(.54,'#657059');fill.addColorStop(1,'#59644f');
+  polygon(c,panel,fill);addGrain(c,p,grain);
+  c.restore();
 }
 
 function shadow(c,p,rx,ry,alpha){
@@ -363,6 +365,87 @@ function shadow(c,p,rx,ry,alpha){
   const fill=c.createRadialGradient(0,0,0,0,0,1);
   fill.addColorStop(0,'rgba(64,39,22,'+alpha+')');fill.addColorStop(1,'rgba(64,39,22,0)');
   c.fillStyle=fill;c.fillRect(-1,-1,2,2);c.restore();
+}
+
+const patchBox={x:235,y:234,w:190,h:183};
+
+function makeSeatedMaterials(box,body) {
+  // Restore the original outline and deck. Only the panel behind the clasp
+  // uses the clean reconstruction, so an unlocked but seated lid has the
+  // same silhouette and edge shadow as the original.
+  const {x,y,w,h}=patchBox;
+  const shell=canvas(W,H),sc=shell.getContext('2d');
+  sc.drawImage(body,0,0);
+  sc.clearRect(x,y,w,h);
+  sc.drawImage(box.fixed,x,y,w,h,x,y,w,h);
+  sc.globalCompositeOperation='lighter';
+  sc.drawImage(box.lid,x,y,w,h,x,y,w,h);
+  sc.globalCompositeOperation='source-over';
+
+  const contact=canvas(w,h),cx=contact.getContext('2d');
+  cx.drawImage(body,x,y,w,h,0,0,w,h);
+  const original=cx.getImageData(0,0,w,h);
+  const clean=sc.getImageData(x,y,w,h);
+  // Preserve the exact photographic shadow around the orange components.
+  // Behind them, extend the measured per-channel attenuation from the two
+  // edges across the clean painted panel, retaining the original grain.
+  for(let row=0;row<h;row++){
+    let lo=w,hi=-1;
+    for(let col=0;col<w;col++){
+      const i=4*(row*w+col),p=original.data;
+      if(p[i]-p[i+1]>38 && p[i+1]-p[i+2]>18){lo=Math.min(lo,col);hi=col;}
+    }
+    if(hi<lo)continue;
+    lo=Math.max(2,lo-3); hi=Math.min(w-3,hi+3);
+    for(let ch=0;ch<3;ch++){
+      const l=4*(row*w+lo-1)+ch,r=4*(row*w+hi+1)+ch;
+      const left=original.data[l]/Math.max(1,clean.data[l]);
+      const right=original.data[r]/Math.max(1,clean.data[r]);
+      for(let col=lo;col<=hi;col++){
+        const i=4*(row*w+col)+ch,t=(col-lo)/Math.max(1,hi-lo);
+        original.data[i]=clean.data[i]*(left*(1-t)+right*t);
+      }
+    }
+  }
+  cx.putImageData(original,0,0);
+  const mountContact=canvas(w,h),mc=mountContact.getContext('2d');
+  const plateLight=mc.createImageData(w,h);
+  for(let row=0;row<h;row++)for(let col=0;col<w;col++){
+    const i=4*(row*w+col),py=y+row,px=x+col;
+    // The moving lower flap cannot change the illumination above its own
+    // hinge or far to either side. Keep those original texels with the mount.
+    const flapShare=smooth((py-307)/29)*(1-smooth((Math.abs(px-326)-36)/38));
+    for(let ch=0;ch<4;ch++){
+      plateLight.data[i+ch]=original.data[i+ch]*(1-flapShare)+clean.data[i+ch]*flapShare;
+    }
+  }
+  mc.putImageData(plateLight,0,0);
+  return {shell,contact,mountContact};
+}
+
+function makeSeamLiner(shell) {
+  // Continue the actual photographed seam into the tiny slot below the lid.
+  // This fixed lining is uncovered by the moving edge, never painted over it.
+  const top=224,height=56,liner=canvas(W,height),c=liner.getContext('2d');
+  const source=shell.getContext('2d').getImageData(0,top,W,height).data;
+  const image=c.createImageData(W,height);
+  for(let x=7;x<632;x++){
+    const seam=frontHeight(x)-top;
+    let darkest=Math.round(seam);
+    for(let y=Math.max(0,Math.floor(seam)-2);y<=Math.min(height-1,Math.ceil(seam)+2);y++){
+      if(source[4*(y*W+x)+1]<source[4*(darkest*W+x)+1])darkest=y;
+    }
+    const shade=4*(darkest*W+x);
+    for(let y=Math.max(0,Math.floor(seam)-9);y<=Math.min(height-1,Math.ceil(seam)+2);y++){
+      const i=4*(y*W+x),depth=bound((seam-y)/9);
+      for(let ch=0;ch<3;ch++){
+        const inner=[64,70,56][ch];
+        image.data[i+ch]=source[shade+ch]*(1-depth*.68)+inner*depth*.68;
+      }
+      image.data[i+3]=255*bound(Math.min(x-6.5,632-x));
+    }
+  }
+  c.putImageData(image,0,0);return {liner,top};
 }
 
 export function createHingedLid(box,body,drawRest) {
@@ -374,56 +457,95 @@ export function createHingedLid(box,body,drawRest) {
   const mount=planeMesh([0,57,114],[0,45,90],(u,v)=>atDepth(u+274,v+244,frontZ+6));
   const flap=planeMesh([0,40,80],[0,42,83],(u,v)=>atDepth(u+291,v+300,frontZ+10));
   const hinge=atDepth(330,305.5,frontZ+10);
-  const geometry=cavityGeometry(), grain=nativeGrain(box.lid);
-  function drawModel(c,e) {
-    const angle=MAX_ANGLE*bound(e.lid),pitch=rotation(angle);
-    const move=p=>rotateX(p,pitch,origin);
-    drawCaseMouth(c,geometry,angle,move,grain);
-    drawRearHinges(c);
+  const geometry=cavityGeometry(),grain=nativeGrain(box.lid);
+  const seated=makeSeatedMaterials(box,body);
+  const frame=canvas(680,610),fc=frame.getContext('2d');
+  const resting=canvas(W,H),rc=resting.getContext('2d');
+
+  const nativeSeam=makeSeamLiner(seated.shell);
+  const mouthFrame=canvas(W,130),mc=mouthFrame.getContext('2d');
+  function drawTravelingShell(c,e,angle,move,clearance) {
+    const innerWeight=smooth(clearance/6.5);
+    if(innerWeight<1){
+      c.drawImage(nativeSeam.liner,0,nativeSeam.top);
+      // Fade only the fixed collar as the skirt nests over it. Neither the
+      // moving cover nor its front edge participates in this material blend.
+      mc.setTransform(1,0,0,1,0,-198);mc.clearRect(0,198,W,130);
+      drawCaseMouth(mc,geometry,angle,move,grain);drawRearHinges(mc);
+      c.save();c.globalAlpha=innerWeight;c.drawImage(mouthFrame,0,198);c.restore();
+    }else{
+      drawCaseMouth(c,geometry,angle,move,grain);drawRearHinges(c);
+    }
     c.drawImage(box.fixed,0,0);
     drawLidUnderside(c,geometry,move,angle,grain);
     paintMesh(c,textures.deck,deck,move);
     drawGrip(c,grip,e,move);
+  }
+
+  function drawShell(c,e,angle,move) {
+    // The skirt disappears into the case as its front edge covers the final
+    // millimetres of the raised collar. The latch is unrelated to this contact.
+    const frontEdge=atDepth(320,274.3,frontZ);
+    const clearance=Math.max(0,274.3-project(move(frontEdge)).y);
+    const openWeight=smooth(clearance/.58);
+    if(openWeight===0){drawRest(c,seated.shell,e.handle);return;}
+    drawTravelingShell(c,e,angle,move,clearance);
+    if(openWeight===1)return;
+    c.save();c.globalCompositeOperation='destination-in';
+    c.globalAlpha=openWeight;c.fillStyle='#000';c.fillRect(-20,-68,680,610);
+    c.globalCompositeOperation='lighter';c.globalAlpha=1-openWeight;
+    rc.clearRect(0,0,W,H);drawRest(rc,seated.shell,e.handle);
+    c.drawImage(resting,0,0);c.restore();
+  }
+
+  function drawClasp(c,e,move){
     const flapAngle=rotation(1.02*bound(e.latch));
     const fold=p=>move(rotateX(p,flapAngle,hinge));
-    const bottom=fold(atDepth(330,378,frontZ+10));
-    const frontDistance=Math.max(0,bottom.z-frontZ),facePoint=project(vec(bottom.x-frontDistance*.16,bottom.y+frontDistance*.42,frontZ));
-    shadow(c,facePoint,40+frontDistance*.2,17+frontDistance*.1,.32);
-    const m=project(move(atDepth(330,319,frontZ+5)));
-    shadow(c,{x:m.x-3,y:m.y+3},60,19,.44);
+    const restTip=atDepth(330,378,frontZ+10),bottom=fold(restTip);
+    const frontDistance=Math.max(0,bottom.z-frontZ);
+    const travel=Math.hypot(bottom.z-restTip.z,bottom.y-restTip.y);
+    const castWeight=smooth(travel/65);
+    const mountTip=project(move(atDepth(330,319,frontZ+5)));
+    const mountOpen=smooth(Math.hypot(mountTip.x-330,mountTip.y-319)/12);
+    if(mountOpen<1){
+      c.save();c.globalAlpha=1-mountOpen;
+      c.drawImage(seated.mountContact,patchBox.x,patchBox.y);c.restore();
+    }
+    if(castWeight<1){
+      c.save();c.globalAlpha=1-castWeight;
+      c.drawImage(seated.contact,patchBox.x,patchBox.y);c.restore();
+    }
+    if(castWeight>0){
+      const facePoint=project(vec(bottom.x-frontDistance*.16,bottom.y+frontDistance*.42,frontZ));
+      shadow(c,facePoint,40+frontDistance*.2,17+frontDistance*.1,.32*castWeight);
+
+    }
+    if(mountOpen>0)shadow(c,{x:mountTip.x-3,y:mountTip.y+3},60,19,.44*mountOpen);
     paintMesh(c,box.mount,mount,move);
     const h=project(move(hinge));shadow(c,h,35,4,.48);
     const thickness=4.2*flapAngle.s;
     if(thickness>.001)paintMesh(c,box.underside,flap,p=>{const q=rotateX(p,flapAngle,hinge);q.y+=thickness;return move(q);});
     paintMesh(c,box.tongue,flap,fold);
+    // At contact the unclipped photographic bevel has slightly more detail
+    // than the moving cutout. Restore only this little piece of hardware.
+    const tip=project(bottom);
+    const alignment=Math.hypot(tip.x-330,tip.y-378)+travel*.07;
+    const finish=1-smooth(alignment/2.8);
+    if(finish>0){
+      c.save();c.globalAlpha=finish;
+      c.drawImage(body,273,244,116,140,273,244,116,140);c.restore();
+    }
   }
 
-  const frame=canvas(680,610),fc=frame.getContext('2d');
-  const rockingRest=canvas(W,H),rc=rockingRest.getContext('2d');
   let lastLid=NaN,lastLatch=NaN,lastHandle=NaN;
   return function render(c,e) {
-    // Cache the fully open hold. Fade in premultiplied RGBA so pixels outside
-    // the closed silhouette also fade to transparent as the latch settles.
     if(e.lid!==lastLid || e.latch!==lastLatch || e.handle!==lastHandle){
-      lastLid=e.lid; lastLatch=e.latch; lastHandle=e.handle;
+      lastLid=e.lid;lastLatch=e.latch;lastHandle=e.handle;
       fc.setTransform(1,0,0,1,20,68);fc.clearRect(-20,-68,680,610);
-      const t=bound(Math.max(e.latch/.15,e.lid/.04));
-      const weight=t*t*(3-2*t);
-      if(weight>0)drawModel(fc,e);
-      if(weight<1){
-        fc.save();fc.globalCompositeOperation='destination-in';fc.globalAlpha=weight;
-        fc.fillStyle='black';fc.fillRect(-20,-68,680,610);
-        fc.globalCompositeOperation='lighter';fc.globalAlpha=1-weight;
-        // Build the resting pose first. Adding its overlapping antialiased
-        // sections separately would brighten the join across the orange legs.
-        if(e.handle*111*.16<.01)fc.drawImage(body,0,0);
-        else {
-          rc.clearRect(0,0,W,H);
-          drawRest(rc,body,e.handle);
-          fc.drawImage(rockingRest,0,0);
-        }
-        fc.restore();
-      }
+      const angle=MAX_ANGLE*bound(e.lid),pitch=rotation(angle);
+      const move=p=>rotateX(p,pitch,origin);
+      drawShell(fc,e,angle,move);
+      drawClasp(fc,e,move);
     }
     c.drawImage(frame,-20,-68);
   };
