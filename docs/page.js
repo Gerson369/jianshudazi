@@ -1,16 +1,23 @@
-import { mountScene } from './scene.js';
+import { mountScene } from './scene.js?rev=28c49471';
 
 const canvas = document.querySelector('#play');
 const studio = document.querySelector('#studio');
 const status = document.querySelector('#feedback');
 const skins = [...studio.querySelectorAll('[data-skin]')];
 const expand = document.querySelector('#expand');
+const skinNote = document.querySelector('#skin-note');
+const skinNotes = {
+  box: '左手敲键，右手握鼠标。让工具箱歇一会儿，看看它的提手。',
+  fox: '赤狐会用两只爪子打字。动一动鼠标，右爪就会移过去。',
+  bear: '奶油熊的两只爪子会跟着按键。边打字边动鼠标时，它会低头看键盘。'
+};
 let scene;
 let skin = 'box';
 
 for (const button of skins) {
   button.addEventListener('click', () => {
     skin = button.dataset.skin;
+    skinNote.textContent = skinNotes[skin];
     for (const item of skins) item.setAttribute('aria-pressed', String(item === button));
     scene?.setSkin(skin);
     canvas.focus({preventScroll:true});

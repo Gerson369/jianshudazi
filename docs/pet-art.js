@@ -163,31 +163,93 @@ function boxPalm(s,left) {
   return new DOMMatrix().translate(tip.x,tip.y).rotate(-38*reach);
 }
 
-function boxArm(c,s,bodyMatrix,left) {
-  const side=left?-1:1;
-  const root=bodyMatrix.transformPoint(point(left?14:628,337));
-  const wrist=boxPalm(s,left).transformPoint(point(0,-43));
-  const across=Math.max(0,(root.x-wrist.x)*side);
-  const turn=clamp(across/150);
-  const bend=Math.min(77,35+Math.abs(wrist.x-root.x)*.17);
-  const arm=new Path2D();arm.moveTo(root.x-side*2,root.y);
-  arm.bezierCurveTo(root.x+side*bend*(1+.35*turn),root.y+7+Math.max(0,wrist.y-root.y)*.91*turn,
-    wrist.x+side*across*.43*turn,wrist.y-38,wrist.x,wrist.y);
-  c.save();c.lineCap="butt";
-  for(const [width,color] of [[15.4,"#67755f"],[12.5,"#939f81"],[4.6,"#b9c3a8"]]){
-    if(width<5)c.translate(0,-1.8);
-    c.lineWidth=width;c.strokeStyle=color;c.stroke(arm);
+// Coordinates follow the inner wall of each opening in the 640 × 520 body sprite.
+const armSockets = {
+  left: {
+    side: -1, wallX: 20.5, y: 336,
+    rim: new Path2D("M14 305 C19 310 21 326 20.5 340 C20.5 350 19 359 16 365 L36 376 V295 H14 Z"),
+    bore: new Path2D("M13 305 C18 304 21 321 20.5 340 C20.5 353 18.5 364 15 365 C7 365 3 349 3 336 C3 319 7 307 13 305 Z")
+  },
+  right: {
+    side: 1, wallX: 622.5, y: 335,
+    rim: new Path2D("M630 304 C626 307 623 318 622.5 335 C622 350 623.5 357 626 364 L604 377 V294 H630 Z"),
+    bore: new Path2D("M630 304 C636 304 638 321 637 338 C636 352 632 364 627 365 C623 363 622 351 622.5 335 C623 317 627 306 630 304 Z")
   }
+};
+
+function mixPoint(a, b, t) {
+  return point(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+}
+
+function shaftCurve(socket, wrist) {
+  const {side, wallX, y} = socket;
+  const curve = new Path2D();
+  const exit = point(wallX + side * 18, y + 2.8);
+  curve.moveTo(wallX - side * 6, y - .8);
+  curve.lineTo(exit.x, exit.y);
+  const across = Math.max(0, (exit.x - wrist.x) * side);
+  const turn = clamp(across / 240);
+  const bend = Math.min(124, 50 + Math.abs(wrist.x - exit.x) * .17);
+  const drop = Math.max(0, wrist.y - exit.y);
+  const shoulder = point(exit.x + side * bend * (1 + .35 * turn),
+    exit.y + bend * .15 + drop * .91 * turn);
+  const forearm = point(wrist.x + side * across * .43 * turn, wrist.y - Math.min(61, drop * .5));
+
+  // Split the sweep so the short section touching the bushing leaves along its axis.
+  // Keeping the original final controls preserves the curvature and tangent at the hand.
+  const t = .34;
+  const a = mixPoint(exit, shoulder, t);
+  const b = mixPoint(shoulder, forearm, t);
+  const next = mixPoint(forearm, wrist, t);
+  const incoming = mixPoint(a, b, t);
+  const outgoing = mixPoint(b, next, t);
+  const join = mixPoint(incoming, outgoing, t);
+  curve.bezierCurveTo(a.x, exit.y + Math.abs(a.x - exit.x) * .15,
+    incoming.x, incoming.y, join.x, join.y);
+  curve.bezierCurveTo(outgoing.x, outgoing.y, next.x, next.y, wrist.x, wrist.y);
+  return curve;
+}
+
+function socketTint(c, socket, deep, mid, lit) {
+  const {side, wallX, y} = socket;
+  const g = c.createRadialGradient(wallX - side * 5, y, 3, wallX - side * 5, y, 42);
+  g.addColorStop(0, deep);
+  g.addColorStop(.44, mid);
+  g.addColorStop(1, lit);
+  return g;
+}
+
+function drawBoxArm(c, art, s, matrix, left) {
+  const socket = left ? armSockets.left : armSockets.right;
+  const wrist = boxPalm(s, left).transformPoint(point(0, -43));
+  const curve = shaftCurve(socket, matrix.inverse().transformPoint(wrist));
+  c.save();
+  transform(c, matrix);
+  c.save();
+  c.clip(socket.bore);
+  softShade(c, socket.wallX + socket.side * 6, socket.y + 12, 20, 9, .35);
+  c.restore();
+  c.lineCap = "butt";
+  c.lineJoin = "round";
+  for (const [width, offset, deep, mid, lit] of [
+    [24.8, 0, "#464c3d", "#5d6752", "#67755f"],
+    [22.8, -.1, "#4b5241", "#68745d", "#7b896e"],
+    [20.2, -.4, "#545b48", "#798369", "#939f81"],
+    [13.1, -1.5, "#59604c", "#848e73", "#a6b194"],
+    [7.4, -2.9, "#626953", "#8c977b", "#b9c3a8"]
+  ]) {
+    c.save();
+    c.translate(0, offset);
+    c.lineWidth = width;
+    c.strokeStyle = socketTint(c, socket, deep, mid, lit);
+    c.stroke(curve);
+    c.restore();
+  }
+  // Only the inboard lip occludes the shaft. The outbound section passes in front of the far rim.
+  c.clip(socket.rim);
+  c.drawImage(art.body, 0, 0);
   c.restore();
 }
-
-function socketLip(c,art,left) {
-  const x=left?0:612;
-  c.save();c.beginPath();c.rect(left?13:612,290,16,94);c.clip();
-  c.beginPath();c.ellipse(x+14,337,14,46,0,0,TAU);c.ellipse(x+14,335.5,9,33.5,0,0,TAU);c.clip("evenodd");
-  c.drawImage(art.body,0,0);c.restore();
-}
-
 function animalMatrix(s,e) {
   const reach=clamp((s.left.x+s.right.x-890)/450,-1,1);
   return new DOMMatrix().translate(465+12*reach,338+1.3*e.breath)
@@ -248,8 +310,7 @@ export function drawPet(c,art,s) {
   if(s.skin==="box"){
     const m=boxMatrix(s,e);
     c.save(); transform(c,m); boxBody(c,art,e);c.restore();
-    boxArm(c,s,m,false);boxArm(c,s,m,true);
-    c.save();transform(c,m);socketLip(c,art,true);socketLip(c,art,false);c.restore();
+    drawBoxArm(c,art,s,m,false); drawBoxArm(c,art,s,m,true);
   } else {
     c.save();transform(c,animalMatrix(s,e));animalHead(c,art,s.skin==="fox",e);c.restore();
   }
