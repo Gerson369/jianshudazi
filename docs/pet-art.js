@@ -54,43 +54,58 @@ function spriteLayer(width, height, paint) {
   return el;
 }
 
-function boxLayers(body) {
-  const lid = new Path2D("M-2,-2 H642 V226 Q641,267 601,272 H385 V310 Q385,330 366,330 V354 Q366,379 347,379 H316 Q294,379 294,356 V330 Q278,329 278,312 V273 H51 Q4,274 -2,247 Z");
-  const handle = new Path2D("M0,-2 H640 V110 H523 V132 H461 V126 L448,113 H190 L181,130 V132 H118 V110 H0 Z");
-  const tongue = new Path2D("M295,321 Q295,304 308,304 H352 Q366,304 366,319 V355 Q366,378 347,379 H316 Q295,378 295,359 Z");
-  function layer(only, exclude, lowerLimit = 520) {
-    return spriteLayer(640, 520, c => {
-      if (only) c.clip(only);
-      c.drawImage(body, 0, 0);
-      c.globalCompositeOperation = "destination-out";
-      for (const shape of exclude) c.fill(shape);
-      c.clearRect(0, lowerLimit, 640, 520 - lowerLimit);
-      c.globalCompositeOperation = "source-over";
+function boxLayers(body, parts) {
+  const layer = paint => spriteLayer(body.width, body.height, paint);
+  const shell = layer(c => {
+    c.drawImage(body, 0, 0);
+    c.drawImage(parts, 0, 0, 190, 183, 235, 234, 190, 183);
+  });
+  const coverMask = layer(c => {
+    c.fillRect(0, 0, body.width, 219);
+    c.drawImage(parts, 0, 278, 640, 64, 0, 218, 640, 64);
+  });
+  function splitCover(composite) {
+    return layer(c => {
+      c.drawImage(shell, 0, 0);
+      c.globalCompositeOperation = composite;
+      c.drawImage(coverMask, 0, 0);
     });
   }
-  const clean = layer(null, [lid]);
-  const c = clean.getContext("2d");
-  const patch = spriteLayer(162, 143, pc => {
-    pc.drawImage(body, 238, 272, 28, 143, 0, 0, 162, 143);
-    pc.globalCompositeOperation = "destination-in";
-    const gradient = pc.createLinearGradient(0, 0, 162, 0);
-    for (const [p,alpha] of [[0,0],[.15,1],[.85,1],[1,0]]) gradient.addColorStop(p, 'rgba(0,0,0,'+alpha+')');
-    pc.fillStyle = gradient; pc.fillRect(0, 0, 162, 143);
+  const mount = spriteLayer(114, 90, c => c.drawImage(parts, 196, 0, 114, 90, 0, 0, 114, 90));
+  const tongue = spriteLayer(80, 83, c => c.drawImage(parts, 313, 0, 80, 83, 0, 0, 80, 83));
+  const underside = spriteLayer(80, 83, c => {
+    c.drawImage(tongue, 0, 0);
+    c.globalCompositeOperation = "source-atop";
+    c.fillStyle = "rgba(107,49,19,.57)";
+    c.fillRect(0, 0, 80, 83);
   });
-  c.drawImage(patch, 244, 272);
-  return {clean, hinged: layer(lid, [handle, tongue], 330), handle: layer(handle, []),
-    tongue: layer(tongue, []), noHandle: layer(null, [handle])};
+  const mountShade = layer(c => {
+    c.shadowColor = "rgba(79,45,21,.54)";
+    c.shadowBlur = 9;
+    c.shadowOffsetX = -5; c.shadowOffsetY = 4;
+    c.drawImage(mount, 274, 244);
+    c.globalCompositeOperation = "destination-out";
+    c.shadowColor = "transparent";
+    c.drawImage(mount, 274, 244);
+  });
+  const fixed = splitCover("destination-out");
+  const fixedContext = fixed.getContext("2d");
+  // Beyond the rounded corners the low-alpha fringe belongs to the raised lid.
+  // Follow the side walls of the shell so no part of that fringe stays suspended.
+  fixedContext.globalCompositeOperation = "destination-out";
+  fixedContext.fill(new Path2D("M0 210 H8.5 L6.7 276 L5.6 285 L0 290 Z M640 210 H630.6 L631.8 276 L632.7 285 L640 290 Z"));
+  return { fixed, lid:splitCover("destination-in"), mount, tongue, underside, mountShade };
 }
 
 export async function loadArt() {
-  const entries = await Promise.all(["body", "characters", "mouse", "paw"].map(async name => {
+  const entries = await Promise.all(["body", "characters", "mouse", "paw", "box-motion"].map(async name => {
     const image = new Image();
     image.src = new URL("./art/" + name + ".webp", import.meta.url).href;
     await image.decode();
     return [name, image];
   }));
   const art = Object.fromEntries(entries);
-  art.box = boxLayers(art.body);
+  art.box = boxLayers(art.body, art["box-motion"]);
   return art;
 }
 
@@ -107,39 +122,58 @@ function softShade(c, x, y, rx, ry, opacity) {
   ellipse(c,0,0,1,1,g); c.restore();
 }
 
-function roundFill(c, x, y, w, h, r, fill) {
-  c.fillStyle=fill; c.beginPath(); c.roundRect(x,y,w,h,r); c.fill();
+function drawRockingHandle(c, sprite, rocking) {
+  if (rocking <= 0) { c.drawImage(sprite, 0, 0); return; }
+  // Everything below the orange grip, including both metal pedestals, stays on the lid.
+  const pivot = 111;
+  c.drawImage(sprite, 0, pivot, 640, 520-pivot, 0, pivot, 640, 520-pivot);
+  const height = (pivot + .5) * (1 - .16 * rocking);
+  c.drawImage(sprite, 0, 0, 640, pivot+.5, 0, pivot+.5-height, 640, height);
+}
+
+function drawLatch(c, box, latch, lidScale, pivot) {
+  const hinge = 305.5;
+  const angle = 1.02 * latch;
+  const foreshortening = Math.cos(angle), lift = Math.sin(angle);
+  const volume = 4.2 * lift;
+  const end = hinge + (378-hinge) * foreshortening + volume;
+  const projectedEnd = pivot + (end-pivot) * lidScale;
+
+  // As the flap tips towards the viewer its cast shadow separates from the bottom bevel.
+  softShade(c, 327-8*lift, projectedEnd-9+24*lift, 45+14*lift, 22+6*lift, .35-.09*lift);
+  c.save();
+  c.translate(0, pivot); c.scale(1, lidScale); c.translate(0, -pivot);
+  c.drawImage(box.mountShade, 0, 0);
+  c.drawImage(box.mount, 274, 244);
+  // The fixed hinge casts a small shadow above the tongue even at maximum opening.
+  softShade(c, 330, hinge+.5, 37, 4.4+lift, .55);
+  c.translate(0, hinge); c.scale(1, foreshortening); c.translate(0, -hinge);
+  if (volume > 0) c.drawImage(box.underside, 291, 300+volume/foreshortening);
+  c.drawImage(box.tongue, 291, 300);
+  c.restore();
+}
+
+function drawOpeningBox(c, art, e) {
+  const box = art.box;
+  const pivot = 127;
+  const lidScale = 1 - .105 * e.lid;
+  c.drawImage(art["box-motion"], 0, 195, 640, 66, 0, 218, 640, 66);
+  c.drawImage(box.fixed, 0, 0);
+  c.save(); c.translate(0, pivot); c.scale(1, lidScale); c.translate(0, -pivot);
+  drawRockingHandle(c, box.lid, e.handle);
+  c.restore();
+  drawLatch(c, box, e.latch, lidScale, pivot);
+  // Blend only while the flap has moved less than half a source pixel.
+  const contact = 1-smooth(e.latch/.105);
+  if (contact > 0 && e.lid < .0001) {
+    c.save(); c.globalAlpha = contact; drawRockingHandle(c, art.body, e.handle); c.restore();
+  }
 }
 
 function boxBody(c, art, e) {
-  const a=art.box;
-  if (e.lid + e.latch < .0001) {
-    c.drawImage(e.handle > .001 ? a.noHandle : art.body, 0, 0);
-  } else {
-    c.drawImage(a.clean, 0, 0);
-    const lidScale = 1 - .12 * e.lid;
-    const tongueScale = 1 - .7 * e.latch;
-    const gap = 167 * (1 - lidScale);
-    const clearance = Math.sqrt(1 - tongueScale ** 2);
-    const length = 73 * tongueScale * lidScale;
-    softShade(c, 325-10*clearance, 105+201*lidScale+length*.7+13+21*clearance,
-      48+17*clearance, length*.49+13+14*clearance, .47-.16*clearance);
-    if (gap>.01) roundFill(c,8,272-gap,624,gap+1,3,"#515948");
-    c.save(); c.translate(0,105); c.scale(1,lidScale); c.translate(0,-105);
-    for (let spread=18;spread>=0;spread--) {
-      roundFill(c,276-spread,253-spread,96+2*spread,78+2*spread,14+spread,
-        'rgba(84,53,31,'+((3+(18-spread)*.8)/255)+')');
-    }
-    roundFill(c,297,302,68,27,8,"#c25e17"); c.drawImage(a.hinged,0,0);
-    c.save(); c.translate(0,306); c.scale(1,tongueScale); c.translate(0,-306); c.drawImage(a.tongue,0,0); c.restore();
-    c.restore();
-    const contact=smooth(Math.max(0,1-e.latch/.14)*(1-e.lid));
-    if(contact>0) { c.save(); c.globalAlpha=contact; c.drawImage(art.body,244,272,162,143,244,272,162,143); c.restore(); }
-  }
-  if(e.handle>.001 || e.latch+e.lid>=.0001) {
-    c.save(); c.translate(0,131-26*.12*e.lid); c.scale(1,1-.22*e.handle);
-    c.translate(0,-131); c.drawImage(a.handle,0,0); c.restore();
-  }
+  if (e.lid > 0 || e.latch > 0) drawOpeningBox(c, art, e);
+  else drawRockingHandle(c, art.body, e.handle);
+
   if (e.gaze || e.down || e.lift || e.blink) {
     for (const x of [208,452]) {
       c.save(); c.beginPath();c.ellipse(x,342,26,35,0,0,TAU);c.clip();
@@ -256,9 +290,24 @@ function animalMatrix(s,e) {
     .rotate(3.8*reach).scale(.83).translate(0,-376);
 }
 
+// The painted bear torso includes its original short sleeves. Follow the apron
+// side seams so the moving sleeves replace them even with an outstretched arm.
+const apronLeft = 'M109 64 C101 91 104 123 111 157 C120 201 87 258 65 301 C43 334 18 369 4 400';
+const apronRightEdge = 'C494 369 469 334 447 301 C425 258 392 201 401 157 C408 123 411 91 403 64';
+const apronSilhouette = new Path2D(apronLeft+' L0 401 V512 H512 V401 L508 400 '+apronRightEdge+' L512 0 H0 Z');
+const apronSeams = new Path2D(apronLeft+' M508 400 '+apronRightEdge);
+function drawBearApron(c,sheet) {
+  c.save(); c.translate(-106,193); c.scale(213/512,184/512);
+  c.clip(apronSilhouette);
+  c.drawImage(sheet,512,512,512,512,0,0,512,512);
+  c.strokeStyle='#805635'; c.lineWidth=3.2; c.stroke(apronSeams);
+  c.restore();
+}
+
 function animalHead(c,art,fox,e) {
   const col=fox?0:512;
-  c.drawImage(art.characters,col,512,512,512,fox?-96:-106,fox?196:193,fox?193:213,fox?178:184);
+  if (fox) c.drawImage(art.characters,0,512,512,512,-96,196,193,178);
+  else drawBearApron(c,art.characters);
   c.save();c.translate((fox?7:4)*e.gaze,-7*e.lift+(fox?3:6)*e.tap);
   c.translate(0,218);c.rotate(radians((fox?4.8:3.4)*e.gaze+e.breath));c.translate(0,-218);
   c.drawImage(art.characters,col,0,512,512,fox?-138:-114,fox?8:19,fox?292:227,fox?250:222);
@@ -277,19 +326,58 @@ function fabric(c,path,img,sample,rect) {
   c.strokeStyle="#593727";c.lineWidth=2.2;c.stroke(path);
 }
 
+// The foreleg keeps its original width. The wrist turns above the mouse,
+// leaving just the front toe in contact with the picked button or wheel.
+function animalForepaw(length,hem,bend,rotation,mouseReach) {
+  // Always lead with the same toe. The ankle turns continuously toward the
+  // mouse as the paw travels beyond the number pad.
+  const mouseAngle=Math.PI*.43;
+  const normalAngle=rotation+Math.PI/2;
+  const weight=.32+.68*mouseReach;
+  const pressX=(1-weight)*Math.cos(normalAngle)+weight*Math.cos(mouseAngle);
+  const pressY=(1-weight)*Math.sin(normalAngle)+weight*Math.sin(mouseAngle);
+  const angle=Math.atan2(pressY,pressX)-rotation;
+  const dir=point(Math.cos(angle),Math.sin(angle)), normal=point(-dir.y,dir.x);
+  const wrist=point(-dir.x*15,length-dir.y*15);
+  const p0=point(bend,hem-9),p1=point(bend,hem+(length-hem)*.32);
+  const p2=point(wrist.x-dir.x*34,wrist.y-dir.y*34);
+  const edgeA=[],edgeB=[];
+  for(let i=0;i<=18;i++){
+    const t=i/18,u=1-t,half=13+1.5*t;
+    const x=u*u*u*p0.x+3*u*u*t*p1.x+3*u*t*t*p2.x+t*t*t*wrist.x;
+    const y=u*u*u*p0.y+3*u*u*t*p1.y+3*u*t*t*p2.y+t*t*t*wrist.y;
+    const dx=u*u*(p1.x-p0.x)+2*u*t*(p2.x-p1.x)+t*t*(wrist.x-p2.x);
+    const dy=u*u*(p1.y-p0.y)+2*u*t*(p2.y-p1.y)+t*t*(wrist.y-p2.y);
+    const size=Math.hypot(dx,dy)||1;
+    edgeA.push(point(x-half*dy/size,y+half*dx/size));
+    edgeB.push(point(x+half*dy/size,y-half*dx/size));
+  }
+  const cap=(across,forward)=>[wrist.x+normal.x*across+dir.x*forward,wrist.y+normal.y*across+dir.y*forward];
+  const outline=new Path2D();
+  outline.moveTo(edgeA[0].x,edgeA[0].y);
+  for(const p of edgeA.slice(1))outline.lineTo(p.x,p.y);
+  outline.bezierCurveTo(...cap(15,6),...cap(10,10),...cap(5,9));
+  outline.bezierCurveTo(...cap(5,16),...cap(-3,17),...cap(-5,11));
+  outline.bezierCurveTo(...cap(-12,12),...cap(-15,5),...cap(-14.5,0));
+  for(const p of edgeB.reverse())outline.lineTo(p.x,p.y);
+  outline.closePath();
+  const toes=new Path2D();toes.moveTo(...cap(5,9));toes.quadraticCurveTo(...cap(4,7),...cap(4.5,4));
+  toes.moveTo(...cap(-5,11));toes.quadraticCurveTo(...cap(-6,8),...cap(-5,6));
+  return {outline,toes};
+}
+
 function foreleg(c,art,s,m,left) {
   const fox=s.skin==="fox",side=left?-1:1,tip=left?s.left:s.right;
-  const root=m.transformPoint(point(side*(fox?69:77),fox?259:254));
+  const root=m.transformPoint(point(side*(fox?67:60),fox?257:247));
   const dx=tip.x-root.x,dy=tip.y-root.y,length=Math.hypot(dx,dy)/.83;
   if(length<1)return;
-  const bend=side*clamp((222-length)*.28,5,26),wrist=length-9,hem=clamp(length*.55,16,86);
-  c.save();c.translate(root.x,root.y);c.rotate(Math.atan2(dy,dx)-Math.PI/2);c.scale(.83,.83);
+  const bend=side*clamp((222-length)*.28,5,26),hem=clamp(length*.55,16,86);
+  const rotation=Math.atan2(dy,dx)-Math.PI/2;
+  const mouseReach=left ? 0 : smooth((tip.x-785)/90);
+  const pawShape=animalForepaw(length,hem,bend,rotation,mouseReach);
+  c.save();c.translate(root.x,root.y);c.rotate(rotation);c.scale(.83,.83);
   c.lineJoin="round";c.lineCap="round";
-  const paw=new Path2D();
-  paw.moveTo(bend-13,hem-10);paw.bezierCurveTo(bend-15,hem+8,-14,wrist-18,-15,wrist-3);
-  paw.bezierCurveTo(-17,length+6,13,length+7,15,wrist+3);
-  paw.bezierCurveTo(17,wrist-11,bend+10,hem+12,bend+14,hem-10);paw.closePath();
-  fabric(c,paw,art.characters,fox?[226,315,34,30]:[800,287,40,34],[-46,hem-11,92,Math.max(1,length-hem+17)]);
+  fabric(c,pawShape.outline,art.characters,fox?[226,315,34,30]:[800,287,40,34],[-46,hem-11,92,Math.max(1,length-hem+17)]);
   const sleeve=new Path2D();
   sleeve.moveTo(-19,2);sleeve.bezierCurveTo(-19,-16,17,-18,19,1);
   sleeve.bezierCurveTo(20,hem*.32,bend+18,hem*.72,bend+16,hem);
@@ -299,8 +387,7 @@ function foreleg(c,art,s,m,left) {
   c.strokeStyle=fox?"#926637":"#b78b61";c.lineWidth=3;
   c.beginPath();c.moveTo(bend-13,hem-4);c.lineTo(bend+13,hem-4);c.stroke();
   c.lineWidth=1.6;c.strokeStyle="#593727";c.beginPath();
-  for(const x of [-5,5]) {c.moveTo(x,length+1);c.lineTo(x*1.12,length-3);}
-  c.stroke();c.restore();
+  c.stroke(pawShape.toes);c.restore();
 }
 
 function transform(c,m) { c.transform(m.a,m.b,m.c,m.d,m.e,m.f); }

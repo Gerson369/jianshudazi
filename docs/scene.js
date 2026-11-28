@@ -1,11 +1,21 @@
 import {keys,center,hitKey,keyboardPlate,drawKey} from './keyboard.js';
-import {loadArt,drawPet,drawPaws} from './pet-art.js?rev=c1188f19';
+import {loadArt,drawPet,drawPaws} from './pet-art.js?rev=67a49ed4';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const ease=v=>{const t=clamp(v,0,1);return t*t*(3-2*t);};
 const lerp=(a,b,t)=>a+(b-a)*t;
 const buttonPoints=[[92,67],[89,30],[135,55]];
 const updatePoint=(p,q,k)=>({x:lerp(p.x,q.x,k),y:lerp(p.y,q.y,k)});
+function followHand(hand, target, restingBlend, elapsed, pressingKey) {
+  if (!pressingKey || restingBlend === 1) return updatePoint(hand, target, restingBlend);
+  const distance = Math.hypot(target.x - hand.x, target.y - hand.y);
+  if (distance === 0) return target;
+  // Ease to an exact stop. Crossing a 750-unit keyboard takes 90 ms, within a quick tap's highlight.
+  const travelTime = 90 * Math.cbrt(distance / 750);
+  const remaining = Math.max(0, 1 - elapsed / travelTime);
+  return updatePoint(hand, target, 1 - remaining ** 3);
+}
+
 const wheelClip=new Path2D('M69 19 Q73 14 78 14 C91 10 102 23 109 37 Q114 45 104 46 L97 47 Q93 47 89 41 Q79 28 69 22 Z');
 const isEditor=target=>target instanceof Element && (target.isContentEditable || !!target.closest('input,textarea,select,[role="textbox"]'));
 const isControl=target=>target instanceof Element && !!target.closest('button,a,summary,[role="button"]');
@@ -85,7 +95,12 @@ export function mountScene(canvas,{onStatus=()=>{}}={}){
   let pointer={x:899,y:425},smoothPointer={...pointer},left={x:240,y:316},right={...pointer},gaze={x:0,y:0};
   function report(value){if(status!==value){status=value;onStatus(value);}}
   function wake(now){
-    if(now-lastActivity>4200){wakeIdle=now-lastActivity;wokeAt=now;}
+    const elapsed = now - lastActivity;
+    if (elapsed > 4200) {
+      const held = [...strikes.values()].some(key => key.sources.size > 0)
+        || [...buttons.values()].some(button => button.held);
+      if (!held) { wakeIdle = elapsed; wokeAt = now; }
+    }
     lastActivity=now;
   }
   function press(code,source,now){
@@ -97,12 +112,14 @@ export function mountScene(canvas,{onStatus=()=>{}}={}){
     let side=pos.x<325?'left':'right';
     if(former?.sources.has(source))side=former.side;
     else if(now-lastTap<245 && lastSide===side && !Array.from(strikes.values()).some(s=>s.side!==side && s.sources.size))side=side==='left'?'right':'left';
+    wake(now);
     strikes.set(code,{cap,pos,side,sources:new Set([source]),order:++sequence,end:Infinity});
-    lastSide=side;lastTap=now;keyUntil=now+400;wake(now);report('键盘输入');
+    lastSide=side;lastTap=now;keyUntil=now+400;report('键盘输入');
   }
   function release(code,source,now){
     const item=strikes.get(code);
     if(!item || !item.sources.delete(source))return;
+    lastActivity = now;
     if(!item.sources.size)item.end=now+105;
     keyUntil=now+400;
   }
@@ -126,16 +143,24 @@ export function mountScene(canvas,{onStatus=()=>{}}={}){
     if(!strikes.size && !buttons.size && !sampleWheel(roll,now).active)report('鼠标移动');
   }
   function pressMouse(button,now){
+    wake(now);
     buttons.set(button,{button,since:now,end:Infinity,held:true,order:++sequence});
-    lastMouse=now;wake(now);report(['鼠标左键','鼠标中键','鼠标右键'][button]);
+    lastMouse=now;report(['鼠标左键','鼠标中键','鼠标右键'][button]);
   }
   function releaseMouse(button,now){
     const stroke=buttons.get(button);
-    if(stroke?.held){stroke.held=false;stroke.end=Math.max(now,stroke.since+95);}
+    if (!stroke?.held) return;
+    lastActivity = now;
+    stroke.held = false;
+    stroke.end = Math.max(now, stroke.since + 95);
   }
-  function reset(){
+  function reset(settle = false){
+    const now = performance.now();
+    if (settle) wake(now);
+    else { wakeIdle = 0; wokeAt = -Infinity; }
     strikes.clear();buttons.clear();touches.clear();roll=null;keyUntil=lastTap=lastMouse=-Infinity;
-    wakeIdle=0;wokeAt=-Infinity;skinChanged=true;lastActivity=performance.now();report('待机');
+    if (!settle) skinChanged = true;
+    lastActivity=now;report('待机');
   }
   listen(window,'keydown',e=>{
     if(isEditor(e.target)||e.isComposing||!keys.has(e.code))return;
@@ -168,7 +193,7 @@ export function mountScene(canvas,{onStatus=()=>{}}={}){
     touches.delete(e.pointerId);
   }
   listen(window,'pointerup',endPointer);
-  listen(window,'pointercancel',reset);
+  listen(window,'pointercancel',()=>reset(true));
   listen(canvas,'contextmenu',e=>e.preventDefault());
   listen(canvas,'auxclick',e=>{if(e.button===1)e.preventDefault();});
   listen(canvas,'mousedown',e=>{if(e.button===1)e.preventDefault();});
@@ -181,7 +206,7 @@ export function mountScene(canvas,{onStatus=()=>{}}={}){
     roll=startWheel(roll,sign,horizontal,now);
     lastMouse=now;wake(now);report(horizontal?(sign>0?'滚轮向右':'滚轮向左'):(sign>0?'滚轮向上':'滚轮向下'));
   },{passive:false});
-  listen(window,'blur',reset);
+  listen(window,'blur',()=>reset(true));
   function animate(now){
     raf=0;
     if(!alive||!art||!visible||document.hidden)return;
@@ -198,17 +223,15 @@ export function mountScene(canvas,{onStatus=()=>{}}={}){
     smoothPointer=updatePoint(smoothPointer,pointer,k);
     const mouse=mousePose(smoothPointer,clicks[0],wheel,now,reduced.matches);
     const box=skin==='box';
-    let leftGoal=box?{x:240,y:316}:center(keys.get('KeyF'));
-    let rightGoal=box||mouseActive?mouse.target:center(keys.get('KeyJ'));
-    if(box||mouseActive){if(notes.length)leftGoal=notes[0].pos;}
-    else{
-      leftGoal=notes.find(n=>n.side==='left')?.pos||leftGoal;
-      rightGoal=notes.find(n=>n.side==='right')?.pos||rightGoal;
-    }
-    left=updatePoint(left,leftGoal,k);
+    const oneTypingHand = box || mouseActive;
+    const leftNote = oneTypingHand ? notes[0] : notes.find(note => note.side === 'left');
+    const rightNote = oneTypingHand ? null : notes.find(note => note.side === 'right');
+    const leftGoal = leftNote?.pos ?? (box ? {x:240,y:316} : center(keys.get('KeyF')));
+    const rightGoal = rightNote?.pos ?? (oneTypingHand ? mouse.target : center(keys.get('KeyJ')));
+    left = followHand(left, leftGoal, k, dt, leftNote);
     // The contacted fingertip and the small wheel must stay in phase.
     const rightBlend=reduced.matches||skinChanged?1:wheel.active&&mouseActive?1-Math.exp(-dt/14):k;
-    right=updatePoint(right,rightGoal,rightBlend);
+    right = followHand(right, rightGoal, rightBlend, dt, rightNote);
     const keyboardLook=held[0]||notes[0];
     if(keyboardLook)lastKeyPoint=keyboardLook.pos;
     const goal=held.length||now<keyUntil ? lastKeyPoint : mouseActive && (lastMouse>=keyUntil||clicks.some(c=>c.held)) ? smoothPointer : null;
