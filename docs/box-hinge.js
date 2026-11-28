@@ -105,6 +105,130 @@ function separateHandle(lid) {
   }
   dc.putImageData(a,0,0);gc.putImageData(b,0,0);return {deck,grip};
 }
+function splitGripAndMounts(source) {
+  const ring=canvas(W,166),feet=canvas(W,166);
+  const rc=ring.getContext('2d'),fc=feet.getContext('2d');
+  rc.drawImage(source,0,0);fc.drawImage(source,0,0);
+  const orange=rc.getImageData(0,0,W,166),metal=fc.getImageData(0,0,W,166);
+  for(let y=0;y<166;y++)for(let x=0;x<W;x++){
+    const k=(y*W+x)*4;
+    const hue=orange.data[k]-orange.data[k+1];
+    const part=y<110?1:y<133?bound((hue-19)/25):0;
+    orange.data[k+3]*=part;
+    metal.data[k+3]*=1-part;
+    // The short ends continue behind the metal barrel. They are revealed around
+    // the pivot as the rest of the hoop folds away.
+    if(y>=129 && y<145 && ((x>=121 && x<=181)||(x>=462 && x<=520))){
+      const sample=(123*W+x)*4;
+      for(let i=0;i<3;i++)orange.data[k+i]=orange.data[sample+i];
+      orange.data[k+3]=255;
+    }
+  }
+  rc.putImageData(orange,0,0);fc.putImageData(metal,0,0);
+  // Trace both edges of the U in source pixels. The sidewall is hidden at zero
+  // angle and becomes visible below the crossbar when it folds away from view.
+  const left=[],right=[],insideLeft=[],insideRight=[];
+  for(let y=0;y<145;y+=2) {
+    const runs=[];
+    for(let x=96;x<=544;x++) {
+      if(orange.data[(y*W+x)*4+3]<128)continue;
+      const last=runs[runs.length-1];
+      if(last && x-last.r<3)last.r=x; else runs.push({l:x,r:x});
+    }
+    const spans=runs.filter(r=>r.r-r.l>5);
+    if(!spans.length)continue;
+    left.push({x:spans[0].l,y});right.push({x:spans[spans.length-1].r+1,y});
+    if(y>=72 && spans.length>=2) {
+      insideLeft.push({x:spans[0].r+1,y});insideRight.push({x:spans[spans.length-1].l,y});
+    }
+  }
+  const grain=canvas(88,32),gc=grain.getContext('2d');
+  gc.drawImage(source,236,29,88,32,0,0,88,32);
+  const texels=gc.getImageData(0,0,88,32),noise=texels.data;
+  for(let k=0;k<noise.length;k+=4){
+    const delta=noise[k+1]-122;
+    noise[k]=noise[k+1]=noise[k+2]=delta>0?245:25;
+    noise[k+3]=Math.min(27,Math.abs(delta)*.72);
+  }
+  gc.putImageData(texels,0,0);
+  return {ring,feet,grain:gc.createPattern(grain,'repeat'),outline:[...left.reverse(),...right,...insideRight.reverse(),...insideLeft]};
+}
+
+function gripFrontDepth(x,y,depth) {
+  // Preserve the softened moulded edges of the original, including the rolled
+  // top of the crossbar. The raised front face has different parallax from its edge.
+  const upper=bound(y/13);
+  const inner=bound((74-y)/11);
+  const overOpening=bound((x-176)/42)*bound((464-x)/40);
+  return depth + 5.4*upper*(1-overOpening*(1-inner));
+}
+
+function handleGeometry(source,depth) {
+  const material=splitGripAndMounts(source);
+  const pivot=atDepth(320,142,depth);
+  const face=planeMesh([116,132,154,177,198,218,257,320,384,420,443,464,488,511,526],
+    [0,6,14,31,51,62,69,74,80,92,110,129,145],
+    (x,y)=>atDepth(x,y,gripFrontDepth(x,y,depth)));
+  const mounts=planeMesh([94,151,205,434,488,547],[109,130,145,165],(x,y)=>atDepth(x,y,depth));
+  // At rest the two silhouettes coincide through the camera. They separate
+  // through real depth projection as the ring rotates around its local X-axis.
+  const wall=material.outline.map(({x,y})=>({
+    front:atDepth(x,y,gripFrontDepth(x,y,depth)),
+    back:atDepth(x,y,depth-20*bound((145-y)/24)),x,y
+  }));
+  return {material,pivot,face,mounts,wall};
+}
+
+function gripWall(c,wall,move,pitch,grain) {
+  const front=[],back=[];
+  for(const edge of wall){
+    front.push(project(move(edge.front)));
+    back.push(project(move(edge.back)));
+  }
+  polygon(c,back,'#965125');
+  for(let i=0;i<wall.length;i++){
+    const n=(i+1)%wall.length;
+    const a=front[i],b=front[n],d=back[i],e=back[n];
+    // A clockwise outline is seen from the camera; only the outward walls
+    // with positive projected area can be seen around its front texture.
+    const tx=b.x-a.x,ty=b.y-a.y,span=tx*(d.y-a.y)-ty*(d.x-a.x);
+    if(span>=-.015)continue;
+    const dx=wall[n].x-wall[i].x,dy=wall[n].y-wall[i].y,len=Math.hypot(dx,dy)||1;
+    const diffuse=Math.max(0,(-.38*dy+.76*dx*pitch.c-.35*dx*pitch.s)/len);
+    const light=.87+.28*diffuse;
+    const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,nx=-ty/(Math.hypot(tx,ty)||1),ny=tx/(Math.hypot(tx,ty)||1);
+    const thickness=(d.x-a.x)*nx+(d.y-a.y)*ny;
+    const g=c.createLinearGradient(mx,my,mx+nx*thickness,my+ny*thickness);
+    g.addColorStop(0,tint([153,73,28],light));
+    g.addColorStop(.22,tint([181,90,34],light));
+    g.addColorStop(.53,tint([188,96,38],light));
+    g.addColorStop(.76,tint([164,81,30],light));
+    g.addColorStop(1,tint([139,68,28],light));
+    polygon(c,[a,b,e,d],g);
+    polygon(c,[a,b,e,d],grain);
+  }
+}
+
+function drawGrip(c,grip,e,move) {
+  const angle=.69*bound(e.lid)+.14*bound(e.handle);
+  const local=rotation(angle),combined=rotation(angle+MAX_ANGLE*bound(e.lid));
+  const tip=p=>move(rotateX(p,local,grip.pivot));
+  // The hidden axle is shorter than the cheeks. Its ends must remain behind
+  // the pin even when the thick rear of the hoop swings down toward the lid.
+  c.save();
+  c.beginPath();c.rect(-40,-90,720,640);
+  for(const [left,right] of [[93,207],[432,547]]){
+    const p=[atDepth(left,149,grip.pivot.z),atDepth(right,149,grip.pivot.z)].map(q=>project(move(q)));
+    c.moveTo(p[0].x,p[0].y);c.lineTo(p[1].x,p[1].y);c.lineTo(p[1].x,530);c.lineTo(p[0].x,530);c.closePath();
+  }
+  c.clip('evenodd');
+  gripWall(c,grip.wall,tip,combined,grip.material.grain);
+  paintMesh(c,grip.material.ring,grip.face,tip);c.restore();
+  // The metal hinge cheeks and the front of each barrel belong to the lid.
+  // Drawing them last hides the inserted orange ends at every viewing angle.
+  paintMesh(c,grip.material.feet,grip.mounts,move);
+}
+
 function perimeter(){
   const outline=[[15,237],[40,234],[82,233],[322,233],[565,233],[603,234],[625,237],
     [632,240],[634,249],...front.slice(0,-1).reverse(),[5,243],[9,240]];
@@ -245,10 +369,7 @@ export function createHingedLid(box,body,drawRest) {
   const textures=separateHandle(box.lid);
   const deck=planeMesh([0,5,12,22,36,58,95,170,320,470,545,580,604,618,630,640],
     [132,147,162,181,194,212,238,256,276,280],(x,y)=>atDepth(x,y,coverDepth(x,y)));
-  const gripDepth=coverDepth(147,161);
-  const grip=planeMesh([94,118,153,199,255,320,385,435,482,525,547],[0,64,110,130,143,165],
-    (x,y)=>atDepth(x,y,gripDepth));
-  const gripPivot=atDepth(320,129,gripDepth);
+  const grip=handleGeometry(textures.grip,coverDepth(147,161));
   const frontZ=onJointPlane(320,274.3).z;
   const mount=planeMesh([0,57,114],[0,45,90],(u,v)=>atDepth(u+274,v+244,frontZ+6));
   const flap=planeMesh([0,40,80],[0,42,83],(u,v)=>atDepth(u+291,v+300,frontZ+10));
@@ -262,8 +383,7 @@ export function createHingedLid(box,body,drawRest) {
     c.drawImage(box.fixed,0,0);
     drawLidUnderside(c,geometry,move,angle,grain);
     paintMesh(c,textures.deck,deck,move);
-    const rock=rotation(.19*bound(e.handle));
-    paintMesh(c,textures.grip,grip,(p,v)=>move(v.v<=130?rotateX(p,rock,gripPivot):p));
+    drawGrip(c,grip,e,move);
     const flapAngle=rotation(1.02*bound(e.latch));
     const fold=p=>move(rotateX(p,flapAngle,hinge));
     const bottom=fold(atDepth(330,378,frontZ+10));
@@ -279,6 +399,7 @@ export function createHingedLid(box,body,drawRest) {
   }
 
   const frame=canvas(680,610),fc=frame.getContext('2d');
+  const rockingRest=canvas(W,H),rc=rockingRest.getContext('2d');
   let lastLid=NaN,lastLatch=NaN,lastHandle=NaN;
   return function render(c,e) {
     // Cache the fully open hold. Fade in premultiplied RGBA so pixels outside
@@ -293,7 +414,15 @@ export function createHingedLid(box,body,drawRest) {
         fc.save();fc.globalCompositeOperation='destination-in';fc.globalAlpha=weight;
         fc.fillStyle='black';fc.fillRect(-20,-68,680,610);
         fc.globalCompositeOperation='lighter';fc.globalAlpha=1-weight;
-        drawRest(fc,body,e.handle);fc.restore();
+        // Build the resting pose first. Adding its overlapping antialiased
+        // sections separately would brighten the join across the orange legs.
+        if(e.handle*111*.16<.01)fc.drawImage(body,0,0);
+        else {
+          rc.clearRect(0,0,W,H);
+          drawRest(rc,body,e.handle);
+          fc.drawImage(rockingRest,0,0);
+        }
+        fc.restore();
       }
     }
     c.drawImage(frame,-20,-68);
