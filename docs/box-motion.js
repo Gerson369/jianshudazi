@@ -86,3 +86,14 @@ export function boxHardware(idle, wakeIdle = 0, wakeAge = Infinity) {
   return hardware(fall.height, fall.velocity, latch);
 }
 
+
+
+// A single lid action, from releasing the latch to seating it. The caller selects
+// when to start it. An interruption uses the same angle and velocity as the live pose.
+export function sampleLidAction(elapsed, interruptedAt = Infinity) {
+  if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed >= 5100) return hardware(0, 0, 0);
+  const origin = REST_DELAY + RELEASE;
+  if (elapsed < interruptedAt) return idleHardware(origin + elapsed);
+  const wakeAge = elapsed - interruptedAt;
+  return boxHardware(wakeAge, origin + interruptedAt, wakeAge);
+}

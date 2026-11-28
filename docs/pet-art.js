@@ -1,5 +1,5 @@
-import { createHingedLid } from './box-hinge.js?rev=9f12acd3';
-import { boxHardware } from './box-motion.js?rev=995e6692';
+import { createHingedLid } from './box-hinge.js?rev=ef101a2c';
+import { boxHardware, sampleLidAction } from './box-motion.js?rev=a288908d';
 
 const clamp = (value, min = 0, max = 1) => Math.max(min, Math.min(max, value));
 const point = (x, y) => ({ x, y });
@@ -18,6 +18,14 @@ function pulse(t, start, duration) {
 
 function expression(s) {
   const move = !s.reduced;
+  if (s.skin === 'box' && s.boxBehavior) {
+    const a = s.boxBehavior;
+    const hardware = move ? sampleLidAction(a.lidTime, a.interruptedAt) : sampleLidAction(-1);
+    return {...hardware, handle: clamp(hardware.handle + (move ? a.handle : 0)),
+      gaze: move ? clamp(s.gaze.x + a.look, -1, 1) : 0, down: move ? s.gaze.y : 0,
+      lift: move ? a.lift : 0, blink: move ? a.blink : 0, tap: move ? s.tap : 0,
+      bob: move ? a.bob : 0, lean: move ? a.lean : 0};
+  }
   const idle = move ? s.idle : 0;
   const t = (idle - 4200) % 16800;
   const glance = start => smooth((t - start) / 460) * (1 - smooth((t - start - 1000) / 790));
@@ -135,8 +143,8 @@ function boxBody(c, art, e) {
 
 function boxMatrix(s,e) {
   const reach = clamp((s.left.x-295)/460,-.45,1);
-  return new DOMMatrix().translate(465+15*reach,338-5*e.lift+2.3*e.tap)
-    .rotate(1.7*reach-1.35*e.gaze).scale(.62).translate(-320,-520);
+  return new DOMMatrix().translate(465+15*reach,338-5*e.lift+2.3*e.tap+(e.bob ?? 0))
+    .rotate(1.7*reach-1.35*e.gaze+(e.lean ?? 0)).scale(.62).translate(-320,-520);
 }
 
 function boxPalm(s,left) {

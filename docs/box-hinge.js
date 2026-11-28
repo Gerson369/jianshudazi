@@ -360,14 +360,31 @@ function drawLidUnderside(c,g,move,angle,grain) {
   c.restore();
 }
 
-function shadow(c,p,rx,ry,alpha){
-  c.save();c.translate(p.x,p.y);c.scale(rx,ry);
-  const fill=c.createRadialGradient(0,0,0,0,0,1);
-  fill.addColorStop(0,'rgba(64,39,22,'+alpha+')');fill.addColorStop(1,'rgba(64,39,22,0)');
-  c.fillStyle=fill;c.fillRect(-1,-1,2,2);c.restore();
+const patchBox={x:235,y:234,w:190,h:183};
+
+function recoverPlateEdge(box,native,clean){
+  // The atlas cutout clips a few warm highlight pixels on the upper corners.
+  // Assign that photographic coverage to the moving plate, not to the green lid.
+  const upper=canvas(114,90),c=upper.getContext('2d');c.drawImage(box.mount,0,0);
+  const data=c.getImageData(0,0,114,90),prior=new Uint8ClampedArray(data.data);
+  for(let y=1;y<36;y++)for(let x=1;x<113;x++){
+    const i=4*(114*y+x),j=4*((244+y-patchBox.y)*patchBox.w+274+x-patchBox.x);
+    if(prior[i+3]===255 || native[j]<=clean[j]+1 || native[j]-native[j+1]<12)continue;
+    const near=Math.max(prior[i+7],prior[i-1],prior[i-4*114+3],prior[i+4*114+3],prior[i+3]);
+    if(near<7)continue;
+    const alpha=Math.max(prior[i+3]/255,Math.min(1,(native[j]-clean[j])/(255-clean[j])+.17));
+    for(let ch=0;ch<3;ch++)data.data[i+ch]=(native[j+ch]-(1-alpha)*clean[j+ch])/alpha;
+    data.data[i+3]=255*alpha;
+  }
+  c.putImageData(data,0,0);return upper;
 }
 
-const patchBox={x:235,y:234,w:190,h:183};
+function upperPlateOcclusion(px,py){
+  // The lateral contact surfaces under the two fixed shoulders already block
+  // the lamp. The swinging tongue casts into the remaining illuminated panel.
+  const side=smooth((Math.abs(px-330)-29)/11)*(1-smooth((Math.abs(px-330)-58)/20));
+  return side*(1-smooth((py-332)/15));
+}
 
 function makeSeatedMaterials(box,body) {
   // Restore the original outline and deck. Only the panel behind the clasp
@@ -386,43 +403,118 @@ function makeSeatedMaterials(box,body) {
   cx.drawImage(body,x,y,w,h,0,0,w,h);
   const original=cx.getImageData(0,0,w,h);
   const clean=sc.getImageData(x,y,w,h);
-  // Preserve the exact photographic shadow around the orange components.
-  // Behind them, extend the measured per-channel attenuation from the two
-  // edges across the clean painted panel, retaining the original grain.
+  const native=new Uint8ClampedArray(original.data);
+  const upper= recoverPlateEdge(box,native,clean.data);
+  const hardware=canvas(w,h),hc=hardware.getContext('2d');
+  hc.drawImage(upper,274-x,244-y);hc.drawImage(box.tongue,291-x,300-y);
+  const coverage=hc.getImageData(0,0,w,h).data;
+  // The darkest cast pixels are often ochre. Hardware opacity, rather than
+  // hue, tells us whether the photo shows a shadowed receiver or orange metal.
   for(let row=0;row<h;row++){
-    let lo=w,hi=-1;
+    const gains=new Float32Array(w*3);
     for(let col=0;col<w;col++){
-      const i=4*(row*w+col),p=original.data;
-      if(p[i]-p[i+1]>38 && p[i+1]-p[i+2]>18){lo=Math.min(lo,col);hi=col;}
-    }
-    if(hi<lo)continue;
-    lo=Math.max(2,lo-3); hi=Math.min(w-3,hi+3);
-    for(let ch=0;ch<3;ch++){
-      const l=4*(row*w+lo-1)+ch,r=4*(row*w+hi+1)+ch;
-      const left=original.data[l]/Math.max(1,clean.data[l]);
-      const right=original.data[r]/Math.max(1,clean.data[r]);
-      for(let col=lo;col<=hi;col++){
-        const i=4*(row*w+col)+ch,t=(col-lo)/Math.max(1,hi-lo);
-        original.data[i]=clean.data[i]*(left*(1-t)+right*t);
+      const i=4*(row*w+col),alpha=coverage[i+3]/255;
+      if(alpha>.78)continue;
+      for(let ch=0;ch<3;ch++){
+        const ground=(native[i+ch]-alpha*coverage[i+ch])/(1-alpha);
+        gains[col*3+ch]=Math.max(.09,Math.min(1.28,ground/Math.max(1,clean.data[i+ch])));
       }
+    }
+    let last=-1;
+    for(let col=0;col<w;col++){
+      if(gains[col*3]===0)continue;
+      for(let middle=last+1;middle<col;middle++){
+        const t=last<0?1:(middle-last)/(col-last);
+        for(let ch=0;ch<3;ch++)gains[middle*3+ch]=
+          (last<0?0:gains[last*3+ch]*(1-t))+gains[col*3+ch]*t;
+      }
+      last=col;
+    }
+    for(let col=0;col<w;col++)for(let ch=0;ch<3;ch++){
+      const i=4*(row*w+col)+ch;
+      original.data[i]=clean.data[i]*gains[3*Math.min(col,last)+ch];
     }
   }
   // Store attenuation, not a patch of the lit panel. Multiplication keeps the
   // paint and grain of the receiving surface fixed while the shadow passes.
-  const plate=canvas(w,h),flap=canvas(w,h);
+  const plate=canvas(w,h),flap=canvas(w,h),blocked=canvas(w,h);
+  const bc=blocked.getContext('2d'),occlusion=bc.createImageData(w,h);
   const pc=plate.getContext('2d'),fc=flap.getContext('2d');
   const plateShadow=pc.createImageData(w,h),flapShadow=fc.createImageData(w,h);
   for(let row=0;row<h;row++)for(let col=0;col<w;col++){
     const i=4*(row*w+col),py=y+row,px=x+col;
-    const flapShare=smooth((py-308)/31)*(1-smooth((Math.abs(px-326)-33)/38));
+    const reach=8+31*smooth((py-335)/32);
+    const flapShare=smooth((py-326)/25)*(1-smooth((Math.abs(px-329)-34)/reach));
+    const occupied=upperPlateOcclusion(px,py);
+    occlusion.data[i+3]=255*occupied;
+    for(let ch=0;ch<3;ch++)clean.data[i+ch]=Math.max(clean.data[i+ch],original.data[i+ch]);
     const transmission=[0,1,2].map(ch=>Math.min(1,original.data[i+ch]/Math.max(1,clean.data[i+ch])));
-    const wide=transmission.map(t=>Math.pow(t,1-flapShare));
     const narrow=transmission.map(t=>Math.pow(t,flapShare));
+    const wide=transmission.map((t,ch)=>t/(1-(1-narrow[ch])*(1-occupied)));
     storeAttenuation(plateShadow.data,i,wide);
     storeAttenuation(flapShadow.data,i,narrow);
   }
   pc.putImageData(plateShadow,0,0);fc.putImageData(flapShadow,0,0);
-  return {shell,plate,flap};
+  bc.putImageData(occlusion,0,0);sc.putImageData(clean,x,y);
+  return {shell,plate,flap,blocked,hardware:makeClaspSurfaces(upper,box.tongue,native,original.data)};
+}
+
+function makeClaspSurfaces(upper,lower,native,ground){
+  const wide=canvas(114,90),seated=canvas(114,90),tongue=canvas(80,83);
+  const wc=wide.getContext('2d'),sc=seated.getContext('2d'),tc=tongue.getContext('2d');
+  wc.drawImage(upper,0,0);tc.drawImage(lower,0,0);
+  const open=wc.getImageData(0,0,114,90),closed=wc.getImageData(0,0,114,90);
+  const flap=tc.getImageData(0,0,80,83);
+  const sample=(x,y)=>4*((y-patchBox.y)*patchBox.w+x-patchBox.x);
+  function tongueAlpha(x,y){
+    const u=x-291,v=y-300;
+    return u<0||v<0||u>=80||v>=83?0:flap.data[4*(v*80+u)+3]/255;
+  }
+  // Calibrate the solid moving tongue to its photographic highlights. Keep
+  // its antialiased perimeter independent of the surface behind it.
+  for(let y=0;y<83;y++)for(let x=0;x<80;x++){
+    const i=4*(80*y+x),j=sample(291+x,300+y),a=flap.data[i+3]/255;
+    const strength=smooth((a-.87)/.12);
+    for(let ch=0;ch<3;ch++)flap.data[i+ch]+=(native[j+ch]-flap.data[i+ch])*strength;
+  }
+  tc.putImageData(flap,0,0);
+  for(let y=0;y<90;y++)for(let x=0;x<114;x++){
+    const i=4*(114*y+x),a=open.data[i+3]/255;
+    if(a<.08)continue;
+    const px=274+x,py=244+y,j=sample(px,py),t=tongueAlpha(px,py);
+    if(t>.92)continue;
+    const fi=4*((py-300)*80+px-291);
+    let near=0;
+    for(let dy=-5;dy<=5;dy++)for(let dx=-5;dx<=5;dx++){
+      const strength=bound((6.4-Math.hypot(dx,dy))/2.5);
+      if(strength>near)near=Math.max(near,strength*tongueAlpha(px+dx,py+dy));
+    }
+    // Split the photographed contact into fixed paint and a narrow recess
+    // touching the tongue. Both shoulder tips belong to the rigid upper plate.
+    for(let ch=0;ch<3;ch++){
+      const front=t?flap.data[fi+ch]*t:0;
+      const underTongue=(native[j+ch]-front)/(1-t);
+      const pigment=(underTongue-(1-a)*ground[j+ch])/a;
+      const delta=pigment-open.data[i+ch];
+      const groove=delta<0?near:0;
+      const visible=1-smooth((t-.61)/.31);
+      closed.data[i+ch]+=delta*visible;
+      open.data[i+ch]+=delta*(1-groove)*visible;
+    }
+  }
+  wc.putImageData(open,0,0);sc.putImageData(closed,0,0);
+  return {wide,seated,tongue};
+}
+
+function shadeClaspRecess(context,surfaces,angle){
+  // The rotating tongue closes the gap over the orange shoulder receiver.
+  // Use the physical separation of the tongue from its attachment for the
+  // entire stroke. The fixed plate and the cream-panel shadows are untouched.
+  const separation=Math.sin(angle)/Math.sin(1.02);
+  const contact=.20+.80*(1-smooth(separation));
+  const c=context;c.clearRect(0,0,114,90);c.globalAlpha=1-contact;
+  c.drawImage(surfaces.wide,0,0);c.globalCompositeOperation='lighter';c.globalAlpha=contact;
+  c.drawImage(surfaces.seated,0,0);c.globalCompositeOperation='source-over';c.globalAlpha=1;
 }
 
 function storeAttenuation(data,i,transmission){
@@ -444,29 +536,30 @@ function castToPanel(x,y,casterZ,receiverZ,pose){
   return project(vec(caster.x+shadowRay.x*depth,caster.y+shadowRay.y*depth,receiverZ));
 }
 
-function drawShadowImage(c,image,map,blur=0){
+function drawShadowImage(c,image,map,blur=0,composite='multiply'){
   const {x,y,w,h}=patchBox;
   const a=map(x,y),b=map(x+w,y),d=map(x,y+h);
-  c.save();c.globalCompositeOperation='multiply';
+  c.save();c.globalCompositeOperation=composite;
   if(blur>.02)c.filter='blur('+blur+'px)';
   c.transform((b.x-a.x)/w,(b.y-a.y)/w,(d.x-a.x)/h,(d.y-a.y)/h,a.x,a.y);
   c.drawImage(image,0,0);c.restore();
 }
 
-function castHardwareShadows(c,materials,frontZ,move,fold){
+function castHardwareShadows(c,materials,frontZ,move,fold,flapLight){
   const receiverZ=frontZ-12;
   const plateZ=frontZ+6,flapZ=frontZ+10;
   const seam=274.3;
   // Only the illuminated cream panel receives this cast. The moving green
   // front of the lid, above its lip, is a separate receiver.
   c.save();c.beginPath();c.rect(183,seam,289,150);c.clip();
-  for(const [image,depth,pose,bottom] of [
-    [materials.plate,plateZ,move,324],[materials.flap,flapZ,fold,378]
-  ]){
-    const foot=pose(atDepth(330,bottom,depth));
-    const blur=.23*Math.max(0,foot.z-depth);
-    drawShadowImage(c,image,(x,y)=>castToPanel(x,y,depth,receiverZ,pose),blur);
-  }
+  const plateMap=(x,y)=>castToPanel(x,y,plateZ,receiverZ,move);
+  const flapMap=(x,y)=>castToPanel(x,y,flapZ,receiverZ,fold);
+  const penumbra=(pose,z,tip)=>.23*Math.max(0,pose(atDepth(330,tip,z)).z-z);
+  drawShadowImage(c,materials.plate,plateMap,penumbra(move,plateZ,324));
+  flapLight.setTransform(1,0,0,1,-183,-273);flapLight.clearRect(183,273,290,152);
+  drawShadowImage(flapLight,materials.flap,flapMap,penumbra(fold,flapZ,378),'source-over');
+  drawShadowImage(flapLight,materials.blocked,plateMap,0,'destination-out');
+  c.globalCompositeOperation='multiply';c.drawImage(flapLight.canvas,183,273);
   c.restore();
   const deckPoint=(x,y)=>project(move(atDepth(x,y,frontZ)));
   c.save();clipPolygon(c,[[215,222],[441,222],[441,seam],[215,seam]].map(([x,y])=>deckPoint(x,y)));
@@ -515,6 +608,8 @@ export function createHingedLid(box,body,drawRest) {
   const seated=makeSeatedMaterials(box,body);
   const frame=canvas(680,610),fc=frame.getContext('2d');
   const resting=canvas(W,H),rc=resting.getContext('2d');
+  const plateSurface=canvas(114,90),plateContext=plateSurface.getContext('2d');
+  const flapLight=canvas(290,152).getContext('2d');
 
   const nativeSeam=makeSeamLiner(seated.shell);
   const mouthFrame=canvas(W,130),mc=mouthFrame.getContext('2d');
@@ -555,23 +650,12 @@ export function createHingedLid(box,body,drawRest) {
   function drawClasp(c,e,move){
     const flapAngle=rotation(1.02*bound(e.latch));
     const fold=p=>move(rotateX(p,flapAngle,hinge));
-    const restTip=atDepth(330,378,frontZ+10),bottom=fold(restTip);
-    const travel=Math.hypot(bottom.z-restTip.z,bottom.y-restTip.y);
-    castHardwareShadows(c,seated,frontZ,move,fold);
-    paintMesh(c,box.mount,mount,move);
-    const h=project(move(hinge));shadow(c,h,35,4,.48);
+    castHardwareShadows(c,seated,frontZ,move,fold,flapLight);
+    shadeClaspRecess(plateContext,seated.hardware,1.02*bound(e.latch));
+    paintMesh(c,plateSurface,mount,move);
     const thickness=4.2*flapAngle.s;
     if(thickness>.001)paintMesh(c,box.underside,flap,p=>{const q=rotateX(p,flapAngle,hinge);q.y+=thickness;return move(q);});
-    paintMesh(c,box.tongue,flap,fold);
-    // At contact the unclipped photographic bevel has slightly more detail
-    // than the moving cutout. Restore only this little piece of hardware.
-    const tip=project(bottom);
-    const alignment=Math.hypot(tip.x-330,tip.y-378)+travel*.07;
-    const finish=1-smooth(alignment/2.8);
-    if(finish>0){
-      c.save();c.globalAlpha=finish;
-      c.drawImage(body,273,244,116,140,273,244,116,140);c.restore();
-    }
+    paintMesh(c,seated.hardware.tongue,flap,fold);
   }
 
   let lastLid=NaN,lastLatch=NaN,lastHandle=NaN;

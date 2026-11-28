@@ -1,5 +1,6 @@
+import {createBoxBehavior} from './box-behavior.js?rev=9ad967cd';
 import {keys,center,hitKey,keyboardPlate,drawKey} from './keyboard.js';
-import {loadArt,drawPet,drawPaws} from './pet-art.js?rev=73ae8b23';
+import {loadArt,drawPet,drawPaws} from './pet-art.js?rev=5e417248';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const ease=v=>{const t=clamp(v,0,1);return t*t*(3-2*t);};
@@ -82,7 +83,10 @@ function mousePose(pointer,click,wheel,now,reduced){
     y:y+h/111*lerp(by,30+wheel.y,grip)-9*(1-grip)*(1-depth)};
   return {x,y,w,h,hit:depth>.68?button:null,target};
 }
-export function mountScene(canvas,{onStatus=()=>{}}={}){
+export function mountScene(canvas,{onStatus=()=>{},seed}={}){
+  const sessionSeed = seed ?? crypto.getRandomValues(new Uint32Array(1))[0];
+  const behavior = createBoxBehavior(sessionSeed, performance.now());
+  let behaviorTimer = 0, timerDue = Infinity;
   const ctx=canvas.getContext('2d');
   const plate=keyboardPlate();
   const controller=new AbortController();
@@ -94,6 +98,39 @@ export function mountScene(canvas,{onStatus=()=>{}}={}){
   let keyUntil=-Infinity,lastMouse=-Infinity,lastTap=-Infinity,sequence=0,roll=null;
   let lastSide='left',skinChanged=true,viewport={sx:1,dx:0,dy:0,width:1000,height:540,dpr:1};
   let pointer={x:899,y:425},smoothPointer={...pointer},left={x:240,y:316},right={...pointer},gaze={x:0,y:0};
+  function boxEnabled() {
+    return alive && art && skin === 'box' && visible && !document.hidden && !reduced.matches;
+  }
+  function stopBehaviorTimer() {
+    clearTimeout(behaviorTimer);
+    behaviorTimer = 0; timerDue = Infinity;
+  }
+  function scheduleBehavior() {
+    if (!boxEnabled()) { stopBehaviorTimer(); return; }
+    const due = behavior.nextDeadline();
+    if (behaviorTimer && timerDue <= due) return;
+    stopBehaviorTimer();
+    timerDue = due;
+    behaviorTimer = setTimeout(() => {
+      behaviorTimer = 0; timerDue = Infinity;
+      if (!boxEnabled()) return;
+      behavior.advance(performance.now());
+      scheduleBehavior();
+    }, Math.max(1, due - performance.now()));
+  }
+  function restartBehavior(now = performance.now()) {
+    stopBehaviorTimer(); behavior.reset(now);
+    if (boxEnabled()) boxInput(null,now);
+    else scheduleBehavior();
+  }
+  function boxInput(kind, now, direction) {
+    if (!boxEnabled()) return;
+    const typing = [...strikes.values()].some(note => note.sources.size > 0);
+    const held = typing || [...buttons.values()].some(click => click.held);
+    if (kind !== 'typing' && (typing || now < keyUntil)) kind = null;
+    behavior.input(kind, now, held, direction);
+    scheduleBehavior();
+  }
   function report(value){if(status!==value){status=value;onStatus(value);}}
   function wake(now){
     const elapsed = now - lastActivity;
@@ -115,14 +152,14 @@ export function mountScene(canvas,{onStatus=()=>{}}={}){
     else if(now-lastTap<245 && lastSide===side && !Array.from(strikes.values()).some(s=>s.side!==side && s.sources.size))side=side==='left'?'right':'left';
     wake(now);
     strikes.set(code,{cap,pos,side,sources:new Set([source]),order:++sequence,end:Infinity});
-    lastSide=side;lastTap=now;keyUntil=now+400;report('键盘输入');
+    lastSide=side;lastTap=now;keyUntil=now+400;boxInput('typing',now);report('键盘输入');
   }
   function release(code,source,now){
     const item=strikes.get(code);
     if(!item || !item.sources.delete(source))return;
     lastActivity = now;
     if(!item.sources.size)item.end=now+105;
-    keyUntil=now+400;
+    keyUntil=now+400;boxInput(null,now);
   }
   function resize(){
     const rect=canvas.getBoundingClientRect();
@@ -140,13 +177,13 @@ export function mountScene(canvas,{onStatus=()=>{}}={}){
     const r=canvas.getBoundingClientRect();
     pointer.x=870+60*clamp((e.clientX-r.left)/Math.max(1,r.width),0,1);
     pointer.y=402+46*clamp((e.clientY-r.top)/Math.max(1,r.height),0,1);
-    lastMouse=now;wake(now);
+    lastMouse=now;wake(now);boxInput('tracking',now);
     if(!strikes.size && !buttons.size && !sampleWheel(roll,now).active)report('鼠标移动');
   }
   function pressMouse(button,now){
     wake(now);
     buttons.set(button,{button,since:now,end:Infinity,held:true,order:++sequence});
-    lastMouse=now;report(['鼠标左键','鼠标中键','鼠标右键'][button]);
+    lastMouse=now;boxInput('clicking',now);report(['鼠标左键','鼠标中键','鼠标右键'][button]);
   }
   function releaseMouse(button,now){
     const stroke=buttons.get(button);
@@ -154,6 +191,7 @@ export function mountScene(canvas,{onStatus=()=>{}}={}){
     lastActivity = now;
     stroke.held = false;
     stroke.end = Math.max(now, stroke.since + 95);
+    boxInput(null,now);
   }
   function reset(settle = false){
     const now = performance.now();
@@ -161,6 +199,7 @@ export function mountScene(canvas,{onStatus=()=>{}}={}){
     else { wakeIdle = 0; wokeAt = -Infinity; }
     strikes.clear();buttons.clear();touches.clear();roll=null;keyUntil=lastTap=lastMouse=-Infinity;
     if (!settle) skinChanged = true;
+    if (settle) boxInput(null,now); else restartBehavior(now);
     lastActivity=now;report('待机');
   }
   listen(window,'keydown',e=>{
@@ -205,7 +244,7 @@ export function mountScene(canvas,{onStatus=()=>{}}={}){
     // DOM deltaY is positive toward the bottom, the painted wheel's positive turn is up.
     const sign=Math.sign(horizontal?e.deltaX:-e.deltaY);
     roll=startWheel(roll,sign,horizontal,now);
-    lastMouse=now;wake(now);report(horizontal?(sign>0?'滚轮向右':'滚轮向左'):(sign>0?'滚轮向上':'滚轮向下'));
+    lastMouse=now;wake(now);boxInput('scrolling',now,sign);report(horizontal?(sign>0?'滚轮向右':'滚轮向左'):(sign>0?'滚轮向上':'滚轮向下'));
   },{passive:false});
   listen(window,'blur',()=>reset(true));
   function animate(now){
@@ -240,7 +279,8 @@ export function mountScene(canvas,{onStatus=()=>{}}={}){
     if(goal){const dx=goal.x-465,dy=goal.y-194,len=Math.hypot(dx,dy)||1;look={x:dx/len,y:dy/len};}
     gaze=updatePoint(gaze,look,k);
     const tap=reduced.matches?0:clamp(1-(now-lastTap)/165,0,1);
-    const state={skin,now,idle:held.length||clicks.some(c=>c.held)?0:idle,left,right,gaze,tap,reduced:reduced.matches,wakeIdle,wakeAge:now-wokeAt};
+    const state={skin,now,idle:held.length||clicks.some(c=>c.held)?0:idle,left,right,gaze,tap,reduced:reduced.matches,wakeIdle,wakeAge:now-wokeAt,
+      boxBehavior:box ? behavior.sample(now) : null};
     skinChanged=false;
     const {dpr,sx,dx,dy}=viewport;
     ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);
@@ -255,13 +295,15 @@ export function mountScene(canvas,{onStatus=()=>{}}={}){
   }
   let lastKeyPoint=center(keys.get('KeyF'));
   function schedule(){if(alive&&art&&visible&&!document.hidden&&!raf)raf=requestAnimationFrame(animate);}
-  listen(document,'visibilitychange',()=>{if(document.hidden){reset();cancelAnimationFrame(raf);raf=0;}else schedule();});
+  listen(reduced,'change',()=>restartBehavior());
+  listen(document,'visibilitychange',()=>{if(document.hidden){reset();cancelAnimationFrame(raf);raf=0;}else {restartBehavior();schedule();}});
   const ro=new ResizeObserver(resize);ro.observe(canvas);resize();
-  const io=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;if(visible)schedule();else{cancelAnimationFrame(raf);raf=0;reset();}});
+  const io=new IntersectionObserver(entries=>{const wasVisible=visible;visible=entries[0].isIntersecting;if(visible){if(!wasVisible)restartBehavior();schedule();}else{cancelAnimationFrame(raf);raf=0;reset();}});
   io.observe(canvas);
-  const ready=loadArt().then(loaded=>{art=loaded;schedule();});
+  const ready=loadArt().then(loaded=>{art=loaded;restartBehavior();schedule();});
   return {ready,setSkin(value){
     if(!['box','fox','bear'].includes(value))return;
+    if (skin === value) return;
     skin=value;reset();schedule();
-  },destroy(){alive=false;controller.abort();ro.disconnect();io.disconnect();cancelAnimationFrame(raf);}};
+  },destroy(){alive=false;stopBehaviorTimer();controller.abort();ro.disconnect();io.disconnect();cancelAnimationFrame(raf);}};
 }
