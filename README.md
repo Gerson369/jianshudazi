@@ -2,6 +2,8 @@
 
 一个跟着你敲键盘、用鼠标的 Windows 桌宠。工具箱会伸出机械臂按键，赤狐和奶油熊会用爪子打字。只动鼠标时，它们会看向鼠标；键鼠一起用时，目光优先留在键盘上。
 
+![键鼠搭子实装演示：键盘输入、鼠标左右键、滚轮上下拨动和待机动作](assets/demo.gif)
+
 **[下载 v1.2.7 · Windows x64](https://github.com/Gerson369/jianshudazi/releases/download/v1.2.7/JianShuDaZi-v1.2.7-windows-x64.zip)** · [查看全部版本更新](CHANGELOG.md)
 
 ## 开始使用
