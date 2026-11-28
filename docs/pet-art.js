@@ -1,4 +1,4 @@
-import { createHingedLid } from './box-hinge.js?rev=ef101a2c';
+import { createHingedLid } from './box-hinge.js?rev=f9ccc373';
 import { boxHardware, sampleLidAction } from './box-motion.js?rev=a288908d';
 
 const clamp = (value, min = 0, max = 1) => Math.max(min, Math.min(max, value));

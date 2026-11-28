@@ -529,11 +529,21 @@ const shadowRay={x:-.24,y:.38};
 // For each photographed shadow point, trace its ray back to the hardware in
 // the closed pose. Move that point with its own hinge and intersect the same
 // ray with the fixed front panel. At zero angle this mapping is the identity.
-function castToPanel(x,y,casterZ,receiverZ,pose){
+function castToPanel(x,y,casterZ,receiverZ,pose,ray=shadowRay){
   const ground=atDepth(x,y,receiverZ),gap=casterZ-receiverZ;
-  const caster=pose(vec(ground.x-shadowRay.x*gap,ground.y-shadowRay.y*gap,casterZ));
+  const caster=pose(vec(ground.x-ray.x*gap,ground.y-ray.y*gap,casterZ));
   const depth=caster.z-receiverZ;
-  return project(vec(caster.x+shadowRay.x*depth,caster.y+shadowRay.y*depth,receiverZ));
+  return project(vec(caster.x+ray.x*depth,caster.y+ray.y*depth,receiverZ));
+}
+
+function tonguePanelLight(frontZ,seam,move){
+  const lip=atDepth(330,seam,frontZ);
+  const clearance=seam-project(move(lip)).y;
+  // Raised hardware sees the broad side light. As the front lip seats, it
+  // screens that light; the remaining fill projects almost underneath the tongue.
+  const screened=1-smooth(clearance/50);
+  const ray={x:shadowRay.x+.22*screened,y:shadowRay.y+.25*screened};
+  return {ray,screened};
 }
 
 function drawShadowImage(c,image,map,blur=0,composite='multiply'){
@@ -545,7 +555,52 @@ function drawShadowImage(c,image,map,blur=0,composite='multiply'){
   c.drawImage(image,0,0);c.restore();
 }
 
-function castHardwareShadows(c,materials,frontZ,move,fold,flapLight){
+// Pre-filter the original shadow once. Each row of the live shadow chooses
+// its own penumbra from the distance of the corresponding metal to the panel.
+function makeTonguePenumbra(mask){
+  const {w,h}=patchBox;
+  const result=canvas(w,h),output=result.getContext('2d'),image=output.createImageData(w,h);
+  const blurStep=3,levels=[];
+  for(let radius=0;radius<=30;radius+=blurStep){
+    const c=canvas(w,h).getContext('2d',{willReadFrequently:true});
+    if(radius)c.filter='blur('+radius+'px)';
+    c.drawImage(mask,0,0);
+    levels.push(c.getImageData(0,0,w,h).data);
+  }
+  return {result,output,image,levels,blurStep};
+}
+
+function softenTongueShadow(shadow,light,flapZ,receiverZ,move,fold){
+  const {w,h,y}=patchBox;
+  const root=atDepth(330,305.5,flapZ),tip=atDepth(330,378,flapZ);
+  const maximum=(shadow.levels.length-1)*shadow.blurStep;
+  const data=shadow.image.data;
+  for(let row=0;row<h;row++){
+    // Trace back from the photograph's receiver to its caster. The two caps
+    // extend past the silhouette; give those pixels the nearest endpoint.
+    const receiver=atDepth(330,y+row,receiverZ);
+    const casterY=receiver.y-light.ray.y*(flapZ-receiverZ);
+    const point=vec(tip.x,Math.max(root.y,Math.min(tip.y,casterY)),flapZ);
+    const posed=fold(point);
+    const depth=Math.max(0,posed.z-point.z);
+    const local=Math.max(0,posed.z-move(point).z);
+    const radius=Math.min(maximum,.015*local+.375*light.screened*depth);
+    const level=radius/shadow.blurStep,i=Math.floor(level),t=level-i;
+    const lo=shadow.levels[i],hi=shadow.levels[Math.min(i+1,shadow.levels.length-1)];
+    const opacity=1-(.012+.53*light.screened)*bound(local/60);
+    for(let j=4*row*w,end=j+4*w;j<end;j+=4){
+      const a=lo[j+3]*(1-t),b=hi[j+3]*t,alpha=a+b;
+      data[j+3]=alpha*opacity;
+      if(alpha===0)continue;
+      const mix=b/alpha;
+      for(let k=0;k<3;k++)data[j+k]=lo[j+k]+(hi[j+k]-lo[j+k])*mix;
+    }
+  }
+  shadow.output.putImageData(shadow.image,0,0);
+  return shadow.result;
+}
+
+function castHardwareShadows(c,materials,frontZ,move,fold,flapLight,tongueSource){
   const receiverZ=frontZ-12;
   const plateZ=frontZ+6,flapZ=frontZ+10;
   const seam=274.3;
@@ -553,13 +608,17 @@ function castHardwareShadows(c,materials,frontZ,move,fold,flapLight){
   // front of the lid, above its lip, is a separate receiver.
   c.save();c.beginPath();c.rect(183,seam,289,150);c.clip();
   const plateMap=(x,y)=>castToPanel(x,y,plateZ,receiverZ,move);
-  const flapMap=(x,y)=>castToPanel(x,y,flapZ,receiverZ,fold);
+  const light=tonguePanelLight(frontZ,seam,move);
   const penumbra=(pose,z,tip)=>.23*Math.max(0,pose(atDepth(330,tip,z)).z-z);
   drawShadowImage(c,materials.plate,plateMap,penumbra(move,plateZ,324));
   flapLight.setTransform(1,0,0,1,-183,-273);flapLight.clearRect(183,273,290,152);
-  drawShadowImage(flapLight,materials.flap,flapMap,penumbra(fold,flapZ,378),'source-over');
+  const source=softenTongueShadow(tongueSource,light,flapZ,receiverZ,move,fold);
+  const flapMap=(x,y)=>castToPanel(x,y,flapZ,receiverZ,fold,light.ray);
+  const sharedSoftLight=(1-light.screened)*penumbra(fold,flapZ,378);
+  drawShadowImage(flapLight,source,flapMap,sharedSoftLight,'source-over');
   drawShadowImage(flapLight,materials.blocked,plateMap,0,'destination-out');
-  c.globalCompositeOperation='multiply';c.drawImage(flapLight.canvas,183,273);
+  c.globalCompositeOperation='multiply';
+  c.drawImage(flapLight.canvas,183,273);
   c.restore();
   const deckPoint=(x,y)=>project(move(atDepth(x,y,frontZ)));
   c.save();clipPolygon(c,[[215,222],[441,222],[441,seam],[215,seam]].map(([x,y])=>deckPoint(x,y)));
@@ -610,6 +669,7 @@ export function createHingedLid(box,body,drawRest) {
   const resting=canvas(W,H),rc=resting.getContext('2d');
   const plateSurface=canvas(114,90),plateContext=plateSurface.getContext('2d');
   const flapLight=canvas(290,152).getContext('2d');
+  const tongueSource=makeTonguePenumbra(seated.flap);
 
   const nativeSeam=makeSeamLiner(seated.shell);
   const mouthFrame=canvas(W,130),mc=mouthFrame.getContext('2d');
@@ -650,7 +710,7 @@ export function createHingedLid(box,body,drawRest) {
   function drawClasp(c,e,move){
     const flapAngle=rotation(1.02*bound(e.latch));
     const fold=p=>move(rotateX(p,flapAngle,hinge));
-    castHardwareShadows(c,seated,frontZ,move,fold,flapLight);
+    castHardwareShadows(c,seated,frontZ,move,fold,flapLight,tongueSource);
     shadeClaspRecess(plateContext,seated.hardware,1.02*bound(e.latch));
     paintMesh(c,plateSurface,mount,move);
     const thickness=4.2*flapAngle.s;

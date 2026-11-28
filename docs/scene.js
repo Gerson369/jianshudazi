@@ -1,6 +1,6 @@
 import {createBoxBehavior} from './box-behavior.js?rev=9ad967cd';
 import {keys,center,hitKey,keyboardPlate,drawKey} from './keyboard.js';
-import {loadArt,drawPet,drawPaws} from './pet-art.js?rev=5e417248';
+import {loadArt,drawPet,drawPaws} from './pet-art.js?rev=500c472b';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const ease=v=>{const t=clamp(v,0,1);return t*t*(3-2*t);};

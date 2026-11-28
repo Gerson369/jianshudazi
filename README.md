@@ -6,7 +6,7 @@
 
 **[打开在线体验](https://gerson369.github.io/jianshudazi/)** · [保存网站二维码](https://gerson369.github.io/jianshudazi/site-qr.png)
 
-**[下载 v1.2.7 · Windows x64](https://github.com/Gerson369/jianshudazi/releases/download/v1.2.7/JianShuDaZi-v1.2.7-windows-x64.zip)** · [查看全部版本更新](CHANGELOG.md)
+**[下载 v1.2.8 · Windows x64](https://github.com/Gerson369/jianshudazi/releases/download/v1.2.8/JianShuDaZi-v1.2.8-windows-x64.zip)** · [查看全部版本更新](CHANGELOG.md)
 
 ## 开始使用
 
