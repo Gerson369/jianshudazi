@@ -431,18 +431,22 @@ function makeSeamLiner(shell) {
   const image=c.createImageData(W,height);
   for(let x=7;x<632;x++){
     const seam=frontHeight(x)-top;
-    let darkest=Math.round(seam);
+    let shade=-1;
     for(let y=Math.max(0,Math.floor(seam)-2);y<=Math.min(height-1,Math.ceil(seam)+2);y++){
-      if(source[4*(y*W+x)+1]<source[4*(darkest*W+x)+1])darkest=y;
+      const sample=4*(y*W+x);
+      if(source[sample+3]>225 && (shade<0 || source[sample+1]<source[shade+1]))shade=sample;
     }
-    const shade=4*(darkest*W+x);
+    if(shade<0)continue;
+    const outsideColumn=x+(x<CX?-3:3);
     for(let y=Math.max(0,Math.floor(seam)-9);y<=Math.min(height-1,Math.ceil(seam)+2);y++){
       const i=4*(y*W+x),depth=bound((seam-y)/9);
       for(let ch=0;ch<3;ch++){
         const inner=[64,70,56][ch];
         image.data[i+ch]=source[shade+ch]*(1-depth*.68)+inner*depth*.68;
       }
-      image.data[i+3]=255*bound(Math.min(x-6.5,632-x));
+      // The lining sits behind the rounded shell; it cannot extend to its silhouette.
+      const outsideAlpha=source[4*(y*W+outsideColumn)+3];
+      image.data[i+3]=source[i+3]*outsideAlpha/255;
     }
   }
   c.putImageData(image,0,0);return {liner,top};
