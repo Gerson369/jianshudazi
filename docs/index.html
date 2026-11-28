@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17221e">
+<title>键鼠搭子 · 在线体验与 Windows 下载</title>
+<meta name="description" content="在浏览器里试用键鼠搭子。真实敲键、移动鼠标、点击和上下拨轮，看看工具箱、赤狐与奶油熊怎样回应你。">
+<link rel="canonical" href="https://gerson369.github.io/jianshudazi/">
+<meta property="og:title" content="键鼠搭子 · 在线体验">
+<meta property="og:description" content="敲一下键盘，看看它的手落在哪里。">
+<meta property="og:image" content="https://gerson369.github.io/jianshudazi/poster.webp">
+<link rel="icon" type="image/png" href="./favicon.png">
+<script>if (new URLSearchParams(location.search).get("embed") === "1") document.documentElement.classList.add("embedded");</script>
+<link rel="stylesheet" href="./page.css">
+</head>
+<body>
+<a class="skip" href="#play">跳到互动区</a>
+<header class="mast"><div class="shell mast-in">
+<a class="brand" href="./"><img src="./favicon.png" alt="" width="34" height="34">键鼠搭子</a>
+<nav aria-label="项目导航"><a href="#studio">在线体验</a><a href="https://github.com/Gerson369/jianshudazi">GitHub ↗</a></nav>
+</div></header>
+<main class="shell">
+<section class="intro" aria-labelledby="title"><div>
+<h1 id="title">键鼠搭子<span aria-hidden="true">.</span></h1>
+<p>敲一下键盘，看看它的手落在哪里。</p>
+</div>
+<div class="download"><a class="get" href="https://github.com/Gerson369/jianshudazi/releases/download/v1.2.7/JianShuDaZi-v1.2.7-windows-x64.zip"><span aria-hidden="true">↓</span> 下载 Windows 版</a><small>v1.2.7 · x64 · 解压即用</small></div></section>
+<section class="studio" id="studio" aria-labelledby="try-title">
+<div class="tools"><div class="live"><span aria-hidden="true"></span><h2 id="try-title">在线体验</h2></div>
+<div class="skins" role="group" aria-label="切换形象">
+<button type="button" data-skin="box" aria-pressed="true">工具箱</button>
+<button type="button" data-skin="fox" aria-pressed="false">赤狐</button>
+<button type="button" data-skin="bear" aria-pressed="false">奶油熊</button>
+</div>
+<button type="button" class="expand" id="expand" aria-label="放大互动区" aria-pressed="false"><span aria-hidden="true">⛶</span><span class="expand-label">放大</span></button>
+</div>
+<div class="stage"><canvas id="play" width="1000" height="540" tabindex="0" aria-label="键鼠搭子互动舞台" aria-describedby="guide">互动体验需要支持 Canvas 的浏览器。</canvas><img class="poster" src="./poster.webp" alt="工具箱桌宠、全尺寸键盘和右侧鼠标"><noscript><p class="notice">开启 JavaScript 即可体验实时联动。</p></noscript></div>
+<div class="console"><p id="guide">敲键、移动鼠标，或在互动区按左右键、拨滚轮。触屏可以点键帽。</p><output id="feedback" aria-live="off">等待输入</output></div>
+</section>
+<section class="sharing" aria-labelledby="share-h"><div><h2 id="share-h">把搭子分享给朋友</h2><p>用手机扫一扫，就能打开这个体验页。</p><a href="./site-qr.png" download="键鼠搭子-网站二维码.png">保存网站二维码 ↓</a></div><img src="./site-qr.png" width="112" height="112" alt="键鼠搭子体验页二维码"></section><footer><p>网页版响应当前页面收到的键鼠操作。想让搭子在其他应用里也跟着动，可以使用桌面版。</p><div class="foot-links"><a href="https://github.com/Gerson369/jianshudazi/blob/main/CHANGELOG.md">版本记录 ↗</a></div></footer>
+</main>
+<script type="module" src="./page.js"></script></body></html>

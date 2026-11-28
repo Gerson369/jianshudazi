@@ -4,6 +4,8 @@
 
 ![键鼠搭子实装演示：键盘输入、鼠标左右键、滚轮上下拨动和待机动作](assets/demo.gif)
 
+**[打开在线体验](https://gerson369.github.io/jianshudazi/)** · [保存网站二维码](https://gerson369.github.io/jianshudazi/site-qr.png)
+
 **[下载 v1.2.7 · Windows x64](https://github.com/Gerson369/jianshudazi/releases/download/v1.2.7/JianShuDaZi-v1.2.7-windows-x64.zip)** · [查看全部版本更新](CHANGELOG.md)
 
 ## 开始使用
@@ -15,3 +17,11 @@
 ## 版本记录
 
 更新日志从独立版 v1.0.0 开始。每个版本都列出了对应的问题和改动，包括键盘布局、左右手衔接、视线、扣子投影和滚轮动作的历次调整。[逐版查看](CHANGELOG.md)
+
+## 嵌入网页
+
+把下面这一行放到网页里即可嵌入互动区。点一下互动区，再敲键、点鼠标或拨动滚轮。
+
+```html
+<iframe src="https://gerson369.github.io/jianshudazi/?embed=1" title="键鼠搭子互动体验" width="100%" height="560" style="border:0" loading="lazy" allowfullscreen></iframe>
+```

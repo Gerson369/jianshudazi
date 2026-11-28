@@ -1,0 +1,48 @@
+import { mountScene } from './scene.js';
+
+const canvas = document.querySelector('#play');
+const studio = document.querySelector('#studio');
+const status = document.querySelector('#feedback');
+const skins = [...studio.querySelectorAll('[data-skin]')];
+const expand = document.querySelector('#expand');
+let scene;
+let skin = 'box';
+
+for (const button of skins) {
+  button.addEventListener('click', () => {
+    skin = button.dataset.skin;
+    for (const item of skins) item.setAttribute('aria-pressed', String(item === button));
+    scene?.setSkin(skin);
+    canvas.focus({preventScroll:true});
+  });
+}
+function showSize() {
+  const large = !!document.fullscreenElement || studio.classList.contains('expanded');
+  expand.setAttribute('aria-pressed', String(large));
+  expand.setAttribute('aria-label', large ? '还原互动区' : '放大互动区');
+  expand.querySelector('.expand-label').textContent = large ? '还原' : '放大';
+}
+expand.addEventListener('click', async () => {
+  if (document.fullscreenElement) await document.exitFullscreen();
+  else if (studio.classList.contains('expanded')) studio.classList.remove('expanded');
+  else {
+    try { await studio.requestFullscreen(); }
+    catch { studio.classList.add('expanded'); }
+  }
+  showSize();
+  canvas.focus({preventScroll:true});
+});
+document.addEventListener('fullscreenchange', showSize);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && studio.classList.contains('expanded')) {
+    studio.classList.remove('expanded'); showSize(); expand.focus();
+  }
+});
+try {
+  scene = mountScene(canvas,{onStatus: text => { status.textContent = text || '等待输入'; }});
+  await scene.ready;
+  scene.setSkin(skin);
+  studio.classList.add('ready');
+} catch {
+  status.textContent = '互动加载失败，请刷新重试';
+}

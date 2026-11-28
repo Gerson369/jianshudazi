@@ -1,0 +1,243 @@
+import {keys,center,hitKey,keyboardPlate,drawKey} from './keyboard.js';
+import {loadArt,drawPet,drawPaws} from './pet-art.js';
+
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+const ease=v=>{const t=clamp(v,0,1);return t*t*(3-2*t);};
+const lerp=(a,b,t)=>a+(b-a)*t;
+const buttonPoints=[[92,67],[89,30],[135,55]];
+const updatePoint=(p,q,k)=>({x:lerp(p.x,q.x,k),y:lerp(p.y,q.y,k)});
+const wheelClip=new Path2D('M69 19 Q73 14 78 14 C91 10 102 23 109 37 Q114 45 104 46 L97 47 Q93 47 89 41 Q79 28 69 22 Z');
+const isEditor=target=>target instanceof Element && (target.isContentEditable || !!target.closest('input,textarea,select,[role="textbox"]'));
+const isControl=target=>target instanceof Element && !!target.closest('button,a,summary,[role="button"]');
+
+// A new wheel packet can extend a run without sending the fingertip back to its start.
+function sampleWheel(run,time) {
+  if(!run)return {active:false,grip:0,x:0,y:0,turns:0};
+  const elapsed=time-run.start;
+  const limit=Math.floor((run.last-run.start+100)/330);
+  const pass=Math.min(Math.floor(elapsed/330),limit),age=elapsed-330*pass;
+  const place=ease(age/85),push=ease((age-85)/145),lift=ease((age-230)/100);
+  const dir=run.horizontal?{x:-12*run.sign,y:0}:{x:15*run.sign,y:13*run.sign};
+  const start=pass?{x:0,y:-18,grip:1}:run.entry;
+  const x=lerp(lerp(start.x,dir.x,place)-2*dir.x*push,0,lift);
+  const y=lerp(lerp(start.y,dir.y,place)-2*dir.y*push,-18,lift)-48*place*(1-place)-56*lift*(1-lift);
+  return {active:age<405,grip:lerp(start.grip,1,place)*(1-ease((age-330)/75)),x,y,
+    turns:run.base+run.sign*(pass+push),horizontal:run.horizontal,sign:run.sign};
+}
+function startWheel(run,sign,horizontal,time){
+  const entry=sampleWheel(run,time);
+  if(run && entry.active && run.sign===sign && run.horizontal===horizontal){
+    const end=run.start+330*(1+Math.floor((run.last-run.start+100)/330));
+    if(time<end){run.last=time;return run;}
+  }
+  return {sign,horizontal,start:time,last:time,entry,base:entry.turns};
+}
+
+function drawMouse(ctx,image,pose,wheel,reduced) {
+  const {x,y,w,h,hit}=pose;
+  ctx.save();ctx.translate(x,y);ctx.scale(w/160,h/111);
+  ctx.drawImage(image,0,0,160,111);
+  if(wheel.active){
+    ctx.save();
+    if(!reduced && !wheel.horizontal){
+      ctx.save();ctx.clip(wheelClip);ctx.translate(89,30);ctx.rotate(49*Math.PI/180);
+      ctx.strokeStyle='#c6bbab';ctx.lineWidth=2;
+      for(let j=-3;j<=3;j++){
+        const shift=j*10-((wheel.turns*.78)%1)*10;
+        ctx.beginPath();ctx.moveTo(shift,-16);ctx.lineTo(shift,16);ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.translate(40,59);ctx.rotate(wheel.horizontal?wheel.sign*Math.PI/2:(wheel.sign>0?0:Math.PI));
+    ctx.lineCap='round';ctx.lineJoin='round';
+    ctx.beginPath();ctx.moveTo(-8,5);ctx.lineTo(0,-4);ctx.lineTo(8,5);
+    ctx.strokeStyle='#664734';ctx.lineWidth=6;ctx.stroke();ctx.strokeStyle='#ffd999';ctx.lineWidth=3;ctx.stroke();
+    ctx.restore();
+  }
+  if(hit!==null){
+    const [cx,cy]=buttonPoints[hit];
+    ctx.beginPath();ctx.ellipse(cx,cy,9,hit===2?5.7:6.4,hit===2?.26:0,0,2*Math.PI);
+    ctx.strokeStyle=hit===2?'#4f9dcc':'#f3a34f';ctx.lineWidth=3.8;ctx.stroke();
+  }
+  ctx.restore();
+}
+function mousePose(pointer,click,wheel,now,reduced){
+  const w=94,depth=click?(reduced?1:ease((now-click.since)/52)*(1-ease((now-click.end)/100))):0;
+  const h=65-5*depth,x=pointer.x-w/2,y=pointer.y-32.5+5*depth;
+  const button=click?.button??0;
+  const [bx,by]=buttonPoints[button];
+  const grip=reduced || click?0:wheel.grip;
+  const target={x:x+w/160*lerp(bx,89+wheel.x,grip),
+    y:y+h/111*lerp(by,30+wheel.y,grip)-9*(1-grip)*(1-depth)};
+  return {x,y,w,h,hit:depth>.68?button:null,target};
+}
+export function mountScene(canvas,{onStatus=()=>{}}={}){
+  const ctx=canvas.getContext('2d');
+  const plate=keyboardPlate();
+  const controller=new AbortController();
+  const listen=(target,event,handler,options={})=>target.addEventListener(event,handler,{...options,signal:controller.signal});
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const strikes=new Map(),buttons=new Map(),touches=new Map();
+  let skin='box',art,alive=true,raf=0,visible=true,lastFrame=0,status='';
+  let lastActivity=performance.now(),wakeIdle=0,wokeAt=-Infinity;
+  let keyUntil=-Infinity,lastMouse=-Infinity,lastTap=-Infinity,sequence=0,roll=null;
+  let lastSide='left',skinChanged=true,viewport={sx:1,dx:0,dy:0,width:1000,height:540,dpr:1};
+  let pointer={x:899,y:425},smoothPointer={...pointer},left={x:240,y:316},right={...pointer},gaze={x:0,y:0};
+  function report(value){if(status!==value){status=value;onStatus(value);}}
+  function wake(now){
+    if(now-lastActivity>4200){wakeIdle=now-lastActivity;wokeAt=now;}
+    lastActivity=now;
+  }
+  function press(code,source,now){
+    const cap=keys.get(code);
+    if(!cap)return;
+    const former=strikes.get(code);
+    if(former?.sources.size && !former.sources.has(source)){former.sources.add(source);return;}
+    const pos=center(cap);
+    let side=pos.x<325?'left':'right';
+    if(former?.sources.has(source))side=former.side;
+    else if(now-lastTap<245 && lastSide===side && !Array.from(strikes.values()).some(s=>s.side!==side && s.sources.size))side=side==='left'?'right':'left';
+    strikes.set(code,{cap,pos,side,sources:new Set([source]),order:++sequence,end:Infinity});
+    lastSide=side;lastTap=now;keyUntil=now+400;wake(now);report('键盘输入');
+  }
+  function release(code,source,now){
+    const item=strikes.get(code);
+    if(!item || !item.sources.delete(source))return;
+    if(!item.sources.size)item.end=now+105;
+    keyUntil=now+400;
+  }
+  function resize(){
+    const rect=canvas.getBoundingClientRect();
+    const width=Math.max(1,rect.width),height=Math.max(1,rect.height),dpr=Math.min(2,window.devicePixelRatio||1);
+    const sx=Math.min(width/1000,height/540);
+    viewport={width,height,dpr,sx,dx:(width-1000*sx)/2,dy:(height-540*sx)/2};
+    canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
+  }
+  function stagePoint(e){
+    const rect=canvas.getBoundingClientRect(),{sx,dx,dy}=viewport;
+    return {x:(e.clientX-rect.left-dx)/sx,y:(e.clientY-rect.top-dy)/sx};
+  }
+  function moveMouse(e){
+    const now=performance.now();
+    const r=canvas.getBoundingClientRect();
+    pointer.x=870+60*clamp((e.clientX-r.left)/Math.max(1,r.width),0,1);
+    pointer.y=402+46*clamp((e.clientY-r.top)/Math.max(1,r.height),0,1);
+    lastMouse=now;wake(now);
+    if(!strikes.size && !buttons.size && !sampleWheel(roll,now).active)report('鼠标移动');
+  }
+  function pressMouse(button,now){
+    buttons.set(button,{button,since:now,end:Infinity,held:true,order:++sequence});
+    lastMouse=now;wake(now);report(['鼠标左键','鼠标中键','鼠标右键'][button]);
+  }
+  function releaseMouse(button,now){
+    const stroke=buttons.get(button);
+    if(stroke?.held){stroke.held=false;stroke.end=Math.max(now,stroke.since+95);}
+  }
+  function reset(){
+    strikes.clear();buttons.clear();touches.clear();roll=null;keyUntil=lastTap=lastMouse=-Infinity;
+    wakeIdle=0;wokeAt=-Infinity;skinChanged=true;lastActivity=performance.now();report('待机');
+  }
+  listen(window,'keydown',e=>{
+    if(isEditor(e.target)||e.isComposing||!keys.has(e.code))return;
+    if(isControl(e.target) && ['Enter','Space','Tab'].includes(e.code))return;
+    const modifier=/^(Control|Alt|Meta|Shift)(Left|Right)$/.test(e.code);
+    if((e.metaKey||e.ctrlKey||e.altKey) && !modifier && document.activeElement!==canvas)return;
+    if(document.activeElement===canvas && !e.metaKey && !e.ctrlKey && !e.altKey && ['Space','Home','End','PageUp','PageDown','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
+    press(e.code,'keyboard',performance.now());
+  });
+  listen(window,'keyup',e=>release(e.code,'keyboard',performance.now()));
+  listen(window,'pointermove',e=>{
+    if(isEditor(e.target)||e.pointerType==='touch' && (!touches.has(e.pointerId)||touches.get(e.pointerId)!=='mouse'))return;
+    moveMouse(e);
+  },{passive:true});
+  listen(canvas,'pointerdown',e=>{
+    if(e.button<0||e.button>2)return;
+    const now=performance.now(),point=stagePoint(e);
+    canvas.focus({preventScroll:true});
+    if(e.pointerType!=='mouse'){
+      const key=hitKey(point.x,point.y);
+      if(key){touches.set(e.pointerId,key.code);press(key.code,e.pointerId,now);}
+      else{touches.set(e.pointerId,'mouse');moveMouse(e);pressMouse(0,now);}
+      canvas.setPointerCapture(e.pointerId);
+    }else{moveMouse(e);pressMouse(e.button,now);}
+  });
+  function endPointer(e){
+    const source=touches.get(e.pointerId),now=performance.now();
+    if(source && source!=='mouse')release(source,e.pointerId,now);
+    else if(source==='mouse' || e.pointerType==='mouse')releaseMouse(source==='mouse'?0:e.button,now);
+    touches.delete(e.pointerId);
+  }
+  listen(window,'pointerup',endPointer);
+  listen(window,'pointercancel',reset);
+  listen(canvas,'contextmenu',e=>e.preventDefault());
+  listen(canvas,'auxclick',e=>{if(e.button===1)e.preventDefault();});
+  listen(canvas,'mousedown',e=>{if(e.button===1)e.preventDefault();});
+  listen(canvas,'wheel',e=>{
+    if(e.ctrlKey||e.metaKey||(!e.deltaY&&!e.deltaX))return;
+    e.preventDefault();
+    const now=performance.now(),horizontal=Math.abs(e.deltaX)>Math.abs(e.deltaY);
+    // DOM deltaY is positive toward the bottom, the painted wheel's positive turn is up.
+    const sign=Math.sign(horizontal?e.deltaX:-e.deltaY);
+    roll=startWheel(roll,sign,horizontal,now);
+    lastMouse=now;wake(now);report(horizontal?(sign>0?'滚轮向右':'滚轮向左'):(sign>0?'滚轮向上':'滚轮向下'));
+  },{passive:false});
+  listen(window,'blur',reset);
+  function animate(now){
+    raf=0;
+    if(!alive||!art||!visible||document.hidden)return;
+    const dt=clamp(now-lastFrame,1,80);lastFrame=now;
+    const idle=now-lastActivity;
+    for(const [code,s] of strikes)if(now>s.end)strikes.delete(code);
+    for(const [b,s] of buttons)if(now>s.end+100)buttons.delete(b);
+    const notes=Array.from(strikes.values()).sort((a,b)=>b.order-a.order);
+    const held=notes.filter(s=>s.sources.size);
+    const clicks=Array.from(buttons.values()).sort((a,b)=>Number(b.held)-Number(a.held)||b.order-a.order);
+    const wheel=sampleWheel(roll,now);
+    const mouseActive=Boolean(clicks.length||now-lastMouse<430||wheel.active);
+    const k=reduced.matches||skinChanged?1:1-Math.exp(-dt/38);
+    smoothPointer=updatePoint(smoothPointer,pointer,k);
+    const mouse=mousePose(smoothPointer,clicks[0],wheel,now,reduced.matches);
+    const box=skin==='box';
+    let leftGoal=box?{x:240,y:316}:center(keys.get('KeyF'));
+    let rightGoal=box||mouseActive?mouse.target:center(keys.get('KeyJ'));
+    if(box||mouseActive){if(notes.length)leftGoal=notes[0].pos;}
+    else{
+      leftGoal=notes.find(n=>n.side==='left')?.pos||leftGoal;
+      rightGoal=notes.find(n=>n.side==='right')?.pos||rightGoal;
+    }
+    left=updatePoint(left,leftGoal,k);
+    // The contacted fingertip and the small wheel must stay in phase.
+    const rightBlend=reduced.matches||skinChanged?1:wheel.active&&mouseActive?1-Math.exp(-dt/14):k;
+    right=updatePoint(right,rightGoal,rightBlend);
+    const keyboardLook=held[0]||notes[0];
+    if(keyboardLook)lastKeyPoint=keyboardLook.pos;
+    const goal=held.length||now<keyUntil ? lastKeyPoint : mouseActive && (lastMouse>=keyUntil||clicks.some(c=>c.held)) ? smoothPointer : null;
+    let look={x:0,y:0};
+    if(goal){const dx=goal.x-465,dy=goal.y-194,len=Math.hypot(dx,dy)||1;look={x:dx/len,y:dy/len};}
+    gaze=updatePoint(gaze,look,k);
+    const tap=reduced.matches?0:clamp(1-(now-lastTap)/165,0,1);
+    const state={skin,now,idle:held.length||clicks.some(c=>c.held)?0:idle,left,right,gaze,tap,reduced:reduced.matches,wakeIdle,wakeAge:now-wokeAt};
+    skinChanged=false;
+    const {dpr,sx,dx,dy}=viewport;
+    ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.setTransform(dpr*sx,0,0,dpr*sx,dpr*dx,dpr*dy);
+    ctx.drawImage(plate,48,341,750,175);
+    for(const {cap} of notes)drawKey(ctx,cap,true);
+    drawPet(ctx,art,state);
+    drawMouse(ctx,art.mouse,mouse,wheel,reduced.matches);
+    drawPaws(ctx,art,state);
+    if(idle>1250&&!held.length&&!clicks.length)report('待机');
+    raf=requestAnimationFrame(animate);
+  }
+  let lastKeyPoint=center(keys.get('KeyF'));
+  function schedule(){if(alive&&art&&visible&&!document.hidden&&!raf)raf=requestAnimationFrame(animate);}
+  listen(document,'visibilitychange',()=>{if(document.hidden){reset();cancelAnimationFrame(raf);raf=0;}else schedule();});
+  const ro=new ResizeObserver(resize);ro.observe(canvas);resize();
+  const io=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;if(visible)schedule();else{cancelAnimationFrame(raf);raf=0;reset();}});
+  io.observe(canvas);
+  const ready=loadArt().then(loaded=>{art=loaded;schedule();});
+  return {ready,setSkin(value){
+    if(!['box','fox','bear'].includes(value))return;
+    skin=value;reset();schedule();
+  },destroy(){alive=false;controller.abort();ro.disconnect();io.disconnect();cancelAnimationFrame(raf);}};
+}
