@@ -6,13 +6,15 @@
 
 **[打开在线体验](https://gerson369.github.io/jianshudazi/)** · [保存网站二维码](https://gerson369.github.io/jianshudazi/site-qr.png)
 
-**[下载 v1.2.8 · Windows x64](https://github.com/Gerson369/jianshudazi/releases/download/v1.2.8/JianShuDaZi-v1.2.8-windows-x64.zip)** · [查看全部版本更新](CHANGELOG.md)
+**[下载 v1.2.9 · Windows x64](https://github.com/Gerson369/jianshudazi/releases/download/v1.2.9/JianShuDaZi-v1.2.9-windows-x64.zip)** · [查看全部版本更新](CHANGELOG.md)
 
 ## 开始使用
 
 1. 解压下载包，双击里面的 **键鼠搭子.exe**。
 2. 右键 Windows 通知区域里的「键鼠搭子」图标，打开 **桌宠设置**，选择形象和键盘模板。尺寸可选「标准联动」或「独立调节」。
 3. 试着慢慢滚一格鼠标滚轮。上滚时指尖从滚轮下沿往上拨，下滚时从上沿往下拨。停下来时，指尖会抬离滚轮。
+
+首次运行后，键鼠搭子默认随 Windows 登录启动。右键托盘图标进入「桌宠设置」，取消勾选「开机自动启动」并保存，即可改为手动打开。
 
 ## 版本记录
 
