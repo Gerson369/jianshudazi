@@ -1,9 +1,10 @@
 import {keys,center,hitKey,keyboardPlate,drawKey} from './keyboard.js';
-import {loadArt,drawPet,drawPaws} from './pet-art.js?rev=67a49ed4';
+import {loadArt,drawPet,drawPaws} from './pet-art.js?rev=289c3f93';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const ease=v=>{const t=clamp(v,0,1);return t*t*(3-2*t);};
 const lerp=(a,b,t)=>a+(b-a)*t;
+const STAGE_TOP_MARGIN = 10; // Reserve space for the raised handle in the shared input and drawing transform.
 const buttonPoints=[[92,67],[89,30],[135,55]];
 const updatePoint=(p,q,k)=>({x:lerp(p.x,q.x,k),y:lerp(p.y,q.y,k)});
 function followHand(hand, target, restingBlend, elapsed, pressingKey) {
@@ -127,7 +128,7 @@ export function mountScene(canvas,{onStatus=()=>{}}={}){
     const rect=canvas.getBoundingClientRect();
     const width=Math.max(1,rect.width),height=Math.max(1,rect.height),dpr=Math.min(2,window.devicePixelRatio||1);
     const sx=Math.min(width/1000,height/540);
-    viewport={width,height,dpr,sx,dx:(width-1000*sx)/2,dy:(height-540*sx)/2};
+    viewport={width,height,dpr,sx,dx:(width-1000*sx)/2,dy:(height-540*sx)/2+STAGE_TOP_MARGIN*sx};
     canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
   }
   function stagePoint(e){

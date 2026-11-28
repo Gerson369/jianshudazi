@@ -1,3 +1,6 @@
+import { createHingedLid } from './box-hinge.js?rev=3457b9eb';
+import { boxHardware } from './box-motion.js?rev=8d65dae2';
+
 const clamp = (value, min = 0, max = 1) => Math.max(min, Math.min(max, value));
 const point = (x, y) => ({ x, y });
 const radians = deg => deg * Math.PI / 180;
@@ -13,17 +16,6 @@ function pulse(t, start, duration) {
   return u > 0 && u < 1 ? Math.sin(Math.PI * u) ** 2 : 0;
 }
 
-function boxMotion(idle) {
-  const t = (idle - 4200) % 16800;
-  const cycle = Math.floor((idle - 4200) / 16800);
-  const wave = (start, rise, end, fall) => smooth((t - start) / rise) * (1 - smooth((t - end) / fall));
-  const open = cycle >= 0 && cycle % 3 === 0;
-  const latch = open ? wave(10040, 300, 13240, 320) : 0;
-  const lid = open ? wave(10400, 740, 12400, 780) : 0;
-  const handle = cycle >= 0 && cycle % 3 !== 2 ? .78 * pulse(t, 4590, 780) + .19 * pulse(t, 5370, 440) : 0;
-  return { latch, lid, handle: handle + .36 * lid };
-}
-
 function expression(s) {
   const move = !s.reduced;
   const idle = move ? s.idle : 0;
@@ -32,14 +24,7 @@ function expression(s) {
   const scan = idle > 4200 ? glance(0) - glance(2790) : 0;
   const beat = s.now % 17100;
   const blink = pulse(beat, 4940, 240) + pulse(beat, 9230, 200) + pulse(beat, 9550, 170) + pulse(beat, 15130, 230);
-  const e = boxMotion(idle);
-  const wakeAge = s.wakeAge ?? idle;
-  if (move && wakeAge < 520 && s.wakeIdle > 4200) {
-    const prev = boxMotion(s.wakeIdle);
-    e.lid += prev.lid * (1 - smooth(wakeAge / 300));
-    e.handle += prev.handle * (1 - smooth(wakeAge / 390));
-    e.latch += prev.latch * (1 - smooth((wakeAge - 300 * prev.lid) / 200));
-  }
+  const e = boxHardware(idle, move ? s.wakeIdle : 0, s.wakeAge);
   return { ...e, blink: move ? blink : 0, lift: move ? pulse(t, 6100, 2400) : 0,
     gaze: move ? clamp(s.gaze.x + .72 * scan, -1, 1) : 0,
     down: move ? clamp(s.gaze.y, -1, 1) : 0,
@@ -106,6 +91,7 @@ export async function loadArt() {
   }));
   const art = Object.fromEntries(entries);
   art.box = boxLayers(art.body, art["box-motion"]);
+  art.drawHingedLid = createHingedLid(art.box,art.body,drawRockingHandle);
   return art;
 }
 
@@ -123,7 +109,7 @@ function softShade(c, x, y, rx, ry, opacity) {
 }
 
 function drawRockingHandle(c, sprite, rocking) {
-  if (rocking <= 0) { c.drawImage(sprite, 0, 0); return; }
+  if (rocking * 111 * .16 < .01) { c.drawImage(sprite, 0, 0); return; }
   // Everything below the orange grip, including both metal pedestals, stays on the lid.
   const pivot = 111;
   c.drawImage(sprite, 0, pivot, 640, 520-pivot, 0, pivot, 640, 520-pivot);
@@ -131,47 +117,9 @@ function drawRockingHandle(c, sprite, rocking) {
   c.drawImage(sprite, 0, 0, 640, pivot+.5, 0, pivot+.5-height, 640, height);
 }
 
-function drawLatch(c, box, latch, lidScale, pivot) {
-  const hinge = 305.5;
-  const angle = 1.02 * latch;
-  const foreshortening = Math.cos(angle), lift = Math.sin(angle);
-  const volume = 4.2 * lift;
-  const end = hinge + (378-hinge) * foreshortening + volume;
-  const projectedEnd = pivot + (end-pivot) * lidScale;
-
-  // As the flap tips towards the viewer its cast shadow separates from the bottom bevel.
-  softShade(c, 327-8*lift, projectedEnd-9+24*lift, 45+14*lift, 22+6*lift, .35-.09*lift);
-  c.save();
-  c.translate(0, pivot); c.scale(1, lidScale); c.translate(0, -pivot);
-  c.drawImage(box.mountShade, 0, 0);
-  c.drawImage(box.mount, 274, 244);
-  // The fixed hinge casts a small shadow above the tongue even at maximum opening.
-  softShade(c, 330, hinge+.5, 37, 4.4+lift, .55);
-  c.translate(0, hinge); c.scale(1, foreshortening); c.translate(0, -hinge);
-  if (volume > 0) c.drawImage(box.underside, 291, 300+volume/foreshortening);
-  c.drawImage(box.tongue, 291, 300);
-  c.restore();
-}
-
-function drawOpeningBox(c, art, e) {
-  const box = art.box;
-  const pivot = 127;
-  const lidScale = 1 - .105 * e.lid;
-  c.drawImage(art["box-motion"], 0, 195, 640, 66, 0, 218, 640, 66);
-  c.drawImage(box.fixed, 0, 0);
-  c.save(); c.translate(0, pivot); c.scale(1, lidScale); c.translate(0, -pivot);
-  drawRockingHandle(c, box.lid, e.handle);
-  c.restore();
-  drawLatch(c, box, e.latch, lidScale, pivot);
-  // Blend only while the flap has moved less than half a source pixel.
-  const contact = 1-smooth(e.latch/.105);
-  if (contact > 0 && e.lid < .0001) {
-    c.save(); c.globalAlpha = contact; drawRockingHandle(c, art.body, e.handle); c.restore();
-  }
-}
-
 function boxBody(c, art, e) {
-  if (e.lid > 0 || e.latch > 0) drawOpeningBox(c, art, e);
+  // Below a hundredth of a source pixel, use the exact seated sprite and sampling path.
+  if (e.lid * 70 > .01 || e.latch * 85 > .01) art.drawHingedLid(c,e);
   else drawRockingHandle(c, art.body, e.handle);
 
   if (e.gaze || e.down || e.lift || e.blink) {

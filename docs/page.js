@@ -1,4 +1,4 @@
-import { mountScene } from './scene.js?rev=8867230c';
+import { mountScene } from './scene.js?rev=80385868';
 
 const canvas = document.querySelector('#play');
 const studio = document.querySelector('#studio');
