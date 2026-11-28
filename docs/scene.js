@@ -1,5 +1,5 @@
 import {keys,center,hitKey,keyboardPlate,drawKey} from './keyboard.js';
-import {loadArt,drawPet,drawPaws} from './pet-art.js?rev=fc3a4f4f';
+import {loadArt,drawPet,drawPaws} from './pet-art.js?rev=73ae8b23';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const ease=v=>{const t=clamp(v,0,1);return t*t*(3-2*t);};

@@ -407,20 +407,70 @@ function makeSeatedMaterials(box,body) {
       }
     }
   }
-  cx.putImageData(original,0,0);
-  const mountContact=canvas(w,h),mc=mountContact.getContext('2d');
-  const plateLight=mc.createImageData(w,h);
+  // Store attenuation, not a patch of the lit panel. Multiplication keeps the
+  // paint and grain of the receiving surface fixed while the shadow passes.
+  const plate=canvas(w,h),flap=canvas(w,h);
+  const pc=plate.getContext('2d'),fc=flap.getContext('2d');
+  const plateShadow=pc.createImageData(w,h),flapShadow=fc.createImageData(w,h);
   for(let row=0;row<h;row++)for(let col=0;col<w;col++){
     const i=4*(row*w+col),py=y+row,px=x+col;
-    // The moving lower flap cannot change the illumination above its own
-    // hinge or far to either side. Keep those original texels with the mount.
-    const flapShare=smooth((py-307)/29)*(1-smooth((Math.abs(px-326)-36)/38));
-    for(let ch=0;ch<4;ch++){
-      plateLight.data[i+ch]=original.data[i+ch]*(1-flapShare)+clean.data[i+ch]*flapShare;
-    }
+    const flapShare=smooth((py-308)/31)*(1-smooth((Math.abs(px-326)-33)/38));
+    const transmission=[0,1,2].map(ch=>Math.min(1,original.data[i+ch]/Math.max(1,clean.data[i+ch])));
+    const wide=transmission.map(t=>Math.pow(t,1-flapShare));
+    const narrow=transmission.map(t=>Math.pow(t,flapShare));
+    storeAttenuation(plateShadow.data,i,wide);
+    storeAttenuation(flapShadow.data,i,narrow);
   }
-  mc.putImageData(plateLight,0,0);
-  return {shell,contact,mountContact};
+  pc.putImageData(plateShadow,0,0);fc.putImageData(flapShadow,0,0);
+  return {shell,plate,flap};
+}
+
+function storeAttenuation(data,i,transmission){
+  const alpha=1-Math.min(...transmission);
+  if(alpha<1/510)return;
+  for(let ch=0;ch<3;ch++)data[i+ch]=255*(1-(1-transmission[ch])/alpha);
+  data[i+3]=255*alpha;
+}
+
+const shadowRay={x:-.24,y:.38};
+
+// For each photographed shadow point, trace its ray back to the hardware in
+// the closed pose. Move that point with its own hinge and intersect the same
+// ray with the fixed front panel. At zero angle this mapping is the identity.
+function castToPanel(x,y,casterZ,receiverZ,pose){
+  const ground=atDepth(x,y,receiverZ),gap=casterZ-receiverZ;
+  const caster=pose(vec(ground.x-shadowRay.x*gap,ground.y-shadowRay.y*gap,casterZ));
+  const depth=caster.z-receiverZ;
+  return project(vec(caster.x+shadowRay.x*depth,caster.y+shadowRay.y*depth,receiverZ));
+}
+
+function drawShadowImage(c,image,map,blur=0){
+  const {x,y,w,h}=patchBox;
+  const a=map(x,y),b=map(x+w,y),d=map(x,y+h);
+  c.save();c.globalCompositeOperation='multiply';
+  if(blur>.02)c.filter='blur('+blur+'px)';
+  c.transform((b.x-a.x)/w,(b.y-a.y)/w,(d.x-a.x)/h,(d.y-a.y)/h,a.x,a.y);
+  c.drawImage(image,0,0);c.restore();
+}
+
+function castHardwareShadows(c,materials,frontZ,move,fold){
+  const receiverZ=frontZ-12;
+  const plateZ=frontZ+6,flapZ=frontZ+10;
+  const seam=274.3;
+  // Only the illuminated cream panel receives this cast. The moving green
+  // front of the lid, above its lip, is a separate receiver.
+  c.save();c.beginPath();c.rect(183,seam,289,150);c.clip();
+  for(const [image,depth,pose,bottom] of [
+    [materials.plate,plateZ,move,324],[materials.flap,flapZ,fold,378]
+  ]){
+    const foot=pose(atDepth(330,bottom,depth));
+    const blur=.23*Math.max(0,foot.z-depth);
+    drawShadowImage(c,image,(x,y)=>castToPanel(x,y,depth,receiverZ,pose),blur);
+  }
+  c.restore();
+  const deckPoint=(x,y)=>project(move(atDepth(x,y,frontZ)));
+  c.save();clipPolygon(c,[[215,222],[441,222],[441,seam],[215,seam]].map(([x,y])=>deckPoint(x,y)));
+  drawShadowImage(c,materials.plate,deckPoint);c.restore();
 }
 
 function makeSeamLiner(shell) {
@@ -506,25 +556,8 @@ export function createHingedLid(box,body,drawRest) {
     const flapAngle=rotation(1.02*bound(e.latch));
     const fold=p=>move(rotateX(p,flapAngle,hinge));
     const restTip=atDepth(330,378,frontZ+10),bottom=fold(restTip);
-    const frontDistance=Math.max(0,bottom.z-frontZ);
     const travel=Math.hypot(bottom.z-restTip.z,bottom.y-restTip.y);
-    const castWeight=smooth(travel/65);
-    const mountTip=project(move(atDepth(330,319,frontZ+5)));
-    const mountOpen=smooth(Math.hypot(mountTip.x-330,mountTip.y-319)/12);
-    if(mountOpen<1){
-      c.save();c.globalAlpha=1-mountOpen;
-      c.drawImage(seated.mountContact,patchBox.x,patchBox.y);c.restore();
-    }
-    if(castWeight<1){
-      c.save();c.globalAlpha=1-castWeight;
-      c.drawImage(seated.contact,patchBox.x,patchBox.y);c.restore();
-    }
-    if(castWeight>0){
-      const facePoint=project(vec(bottom.x-frontDistance*.16,bottom.y+frontDistance*.42,frontZ));
-      shadow(c,facePoint,40+frontDistance*.2,17+frontDistance*.1,.32*castWeight);
-
-    }
-    if(mountOpen>0)shadow(c,{x:mountTip.x-3,y:mountTip.y+3},60,19,.44*mountOpen);
+    castHardwareShadows(c,seated,frontZ,move,fold);
     paintMesh(c,box.mount,mount,move);
     const h=project(move(hinge));shadow(c,h,35,4,.48);
     const thickness=4.2*flapAngle.s;
