@@ -1,5 +1,11 @@
 import { mountScene } from './scene.js?rev=6ffceece';
 
+import { refreshDownloadCount } from './downloads.js?rev=20211c1e';
+
+if (!document.documentElement.classList.contains('embedded')) {
+  refreshDownloadCount(document.querySelector('#download-count'));
+}
+
 const canvas = document.querySelector('#play');
 const studio = document.querySelector('#studio');
 const status = document.querySelector('#feedback');
