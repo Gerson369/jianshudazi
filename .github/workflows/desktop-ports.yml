@@ -50,3 +50,17 @@ jobs:
           name: linux-amd64
           path: ${{ runner.temp }}/output/JianShuDaZi-linux-amd64.deb
           if-no-files-found: error
+
+  macos-intel:
+    needs: macos
+    runs-on: macos-15-intel
+    timeout-minutes: 12
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: macOS-universal
+      - name: Open the published universal app with Intel WebKit
+        run: |
+          ditto -x -k JianShuDaZi-macOS-universal.zip "$RUNNER_TEMP/intel"
+          codesign --verify --strict "$RUNNER_TEMP/intel/JianShuDaZi.app"
+          "$RUNNER_TEMP/intel/JianShuDaZi.app/Contents/MacOS/JianShuDaZi" --self-check

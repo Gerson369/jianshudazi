@@ -3,6 +3,7 @@
 #include <gdk/gdkx.h>
 #include <webkit2/webkit2.h>
 #include <string.h>
+#include <stdio.h>
 
 #ifndef BUDDY_DATA
 #define BUDDY_DATA "/usr/share/jianshudazi"
@@ -214,17 +215,17 @@ static void activate(GtkApplication *app,Buddy *buddy) {
 
 int main(int argc,char **argv) {
     Buddy buddy={.skin="box"};
-    if (argc==2 && !strcmp(argv[1],"--version")) {g_print("键鼠搭子 %s\n",BUDDY_VERSION);return 0;}
+    if (argc==2 && !strcmp(argv[1],"--version")) {printf("键鼠搭子 %s\n",BUDDY_VERSION);return 0;}
     if (argc==2 && !strcmp(argv[1],"--smoke")) {buddy.smoke=TRUE;argc=1;}
     const char *session=g_getenv("XDG_SESSION_TYPE");
     if (!g_strcmp0(session,"wayland") || ((!session || !*session) && g_getenv("WAYLAND_DISPLAY"))) {
         const char *why="键鼠搭子需要 X11 全局键鼠事件。请注销，在登录界面选择 Xorg / X11 会话后再启动。";
-        g_printerr("%s\n",why);
+        fprintf(stderr,"%s\n",why);
         if (!buddy.smoke && gtk_init_check(NULL,NULL)) error_dialog(why);
         return 2;
     }
     if (!gtk_init_check(NULL,NULL) || !GDK_IS_X11_DISPLAY(gdk_display_get_default())) {
-        g_printerr("无法连接 X11 桌面。请在已登录的 Xorg 会话中启动键鼠搭子。\n");return 2;
+        fputs("无法连接 X11 桌面。请在已登录的 Xorg 会话中启动键鼠搭子。\n",stderr);return 2;
     }
     buddy.data_dir=find_assets();
     GtkApplication *app=gtk_application_new("com.guoxinseed.JianShuDaZi",buddy.smoke?G_APPLICATION_NON_UNIQUE:G_APPLICATION_FLAGS_NONE);

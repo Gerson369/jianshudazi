@@ -29,7 +29,7 @@ for arch in arm64 x86_64; do
 done
 binary="$bundle/Contents/MacOS/JianShuDaZi"
 xcrun lipo -create "$scratch/buddy-arm64" "$scratch/buddy-x86_64" -output "$binary"
-xcrun lipo -verify_arch arm64 x86_64 "$binary"
+xcrun lipo "$binary" -verify_arch arm64 x86_64
 plutil -lint "$bundle/Contents/Info.plist"
 codesign --force --sign - --identifier com.gerson369.jianshudazi "$bundle"
 codesign --verify --strict "$bundle"
