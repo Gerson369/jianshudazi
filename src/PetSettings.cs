@@ -14,7 +14,7 @@ namespace Gerson.InputPet {
         readonly Preferences draft;
         readonly Action<Preferences> preview;
         readonly Grid page;
-        readonly ComboBox layouts;
+        readonly ComboBox families,layouts;
         readonly Slider petWidth,boardWidth;
         readonly TextBox petNumber,boardNumber;
         readonly RadioButton independent;
@@ -43,7 +43,10 @@ namespace Gerson.InputPet {
             var autoUpdate=Get<CheckBox>("AutoUpdate");
             autoUpdate.IsChecked=draft.AutoUpdate;
             var skins=Get<ComboBox>("Skins");skins.ItemsSource=Preferences.Characters;skins.SelectedItem=draft.Character;
-            layouts=Get<ComboBox>("LayoutsList");layouts.ItemsSource=Layouts.All;layouts.SelectedItem=draft.Template;
+            families=Get<ComboBox>("KeyboardFamily");families.ItemsSource=Layouts.Families;
+            families.SelectedItem=draft.Template.Family;
+            layouts=Get<ComboBox>("LayoutsList");
+            ShowLayouts();
             petWidth=Get<Slider>("PetWidth");boardWidth=Get<Slider>("BoardWidth");
             petNumber=Get<TextBox>("PetNumber");boardNumber=Get<TextBox>("BoardNumber");
             independent=Get<RadioButton>("Independent");
@@ -51,6 +54,7 @@ namespace Gerson.InputPet {
             (draft.Independent?independent:standard).IsChecked=true;
             Refresh(false);
             skins.SelectionChanged+=(s,e)=>{draft.Character=(string)skins.SelectedItem;Refresh(true);};
+            families.SelectionChanged+=(s,e)=>ShowLayouts();
             layouts.SelectionChanged+=(s,e)=>{var choice=layouts.SelectedItem as LayoutChoice;if(choice!=null){draft.Layout=choice.Name;Refresh(true);}};
             standard.Checked+=(s,e)=>{draft.Independent=false;Refresh(true);};
             independent.Checked+=(s,e)=>{if(draft.KeyboardWidth<=0)draft.KeyboardWidth=draft.DisplayedBoardWidth;draft.Independent=true;Refresh(true);};
@@ -98,6 +102,12 @@ namespace Gerson.InputPet {
                 if(publish)preview(draft);
             }finally{syncing=false;}
         }
+        void ShowLayouts(){
+            var choices=Layouts.All.Where(item=>item.Family==(string)families.SelectedItem).ToList();
+            var selected=choices.FirstOrDefault(item=>item.Name==draft.Layout)??choices.FirstOrDefault();
+            layouts.ItemsSource=choices;
+            layouts.SelectedItem=selected;
+        }
         void Import(){
             var dialog=new OpenFileDialog{Filter="键盘模板 (*.xml)|*.xml"};
             if(dialog.ShowDialog(this)!=true)return;
@@ -106,7 +116,10 @@ namespace Gerson.InputPet {
                 if(Layouts.All.Any(x=>x.Name==item.Name))throw new FormatException("已存在同名模板");
                 var directory=Path.Combine(Preferences.Folder,"layouts");Directory.CreateDirectory(directory);
                 File.Copy(dialog.FileName,Path.Combine(directory,Guid.NewGuid().ToString("N")+".xml"));
-                Layouts.All.Add(item);layouts.Items.Refresh();layouts.SelectedItem=item;status.Text="";
+                Layouts.All.Add(item);draft.Layout=item.Name;
+                if(item.Family==(string)families.SelectedItem)ShowLayouts();
+                else families.SelectedItem=item.Family;
+                status.Text="";
             }catch(Exception e){status.Text="导入失败："+e.Message;}
         }
     }

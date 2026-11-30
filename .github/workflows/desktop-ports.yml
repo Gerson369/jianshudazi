@@ -8,6 +8,7 @@ on:
       - 'build.ps1'
       - 'tests/**'
       - 'docs/**/*.js'
+      - 'docs/keyboard-templates.xml'
       - 'docs/art/**'
       - 'docs/install.sh'
       - '.github/workflows/desktop-ports.yml'
@@ -33,8 +34,9 @@ jobs:
           $exe = Join-Path $out '键鼠搭子.exe'
           if ((Get-Item -LiteralPath $exe).VersionInfo.ProductVersion -ne $env:KEYBUDDY_VERSION) { throw 'Package version mismatch' }
           $frame = Join-Path $env:RUNNER_TEMP 'keyboard-check.png'
-          $check = Start-Process -FilePath $exe -ArgumentList @('--check', ('"' + $frame + '"')) -Wait -PassThru -WindowStyle Hidden
-          if ($check.ExitCode -ne 0 -or !(Test-Path -LiteralPath $frame)) { throw "Desktop check failed ($($check.ExitCode))" }
+          $errors = Join-Path $env:RUNNER_TEMP 'desktop-check.log'
+          $check = Start-Process -FilePath $exe -ArgumentList @('--check', ('"' + $frame + '"')) -Wait -PassThru -WindowStyle Hidden -RedirectStandardError $errors
+          if ($check.ExitCode -ne 0 -or !(Test-Path -LiteralPath $frame)) { Get-Content $errors; throw "Desktop check failed ($($check.ExitCode))" }
           Compress-Archive -LiteralPath $exe -DestinationPath (Join-Path $out "JianShuDaZi-v$env:KEYBUDDY_VERSION-windows-x64.zip")
       - uses: actions/upload-artifact@v4
         with:

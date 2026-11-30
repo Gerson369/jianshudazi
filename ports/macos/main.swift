@@ -49,6 +49,9 @@ final class Companion: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         let root=NSView(frame:NSRect(origin:.zero,size:panel.frame.size))
         let config=WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
+        let startup = WKUserScript(source:"window.initialKeyboardTemplate = '\(keyboardTemplate)'",
+                                   injectionTime:.atDocumentStart, forMainFrameOnly:true)
+        config.userContentController.addUserScript(startup)
         web=WKWebView(frame:root.bounds,configuration:config)
         web.setValue(false,forKey:"drawsBackground")
         web.navigationDelegate=self; web.autoresizingMask=[.width,.height];root.addSubview(web)

@@ -68,8 +68,9 @@
         <Grid Margin="0,14,0,0">
           <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
           <StackPanel><Label Target="{Binding ElementName=Skins}" Content="桌宠形象" Padding="0,0,0,5"/><ComboBox Name="Skins" AutomationProperties.Name="桌宠形象"/></StackPanel>
-          <StackPanel Grid.Column="2"><DockPanel><Button Name="ImportButton" DockPanel.Dock="Right" Content="导入模板…" MinHeight="0" FontSize="12" Padding="4,0" BorderBrush="Transparent" Foreground="#476044" Background="Transparent" HorizontalAlignment="Right"/><Label Target="{Binding ElementName=LayoutsList}" Content="键盘模板" Padding="0,0,0,5"/></DockPanel><ComboBox Name="LayoutsList" MaxDropDownHeight="310" IsTextSearchEnabled="True" AutomationProperties.Name="键盘模板"/></StackPanel>
+          <StackPanel Grid.Column="2"><Label Target="{Binding ElementName=KeyboardFamily}" Content="键盘平台" Padding="0,0,0,5"/><ComboBox Name="KeyboardFamily" AutomationProperties.Name="键盘平台"/></StackPanel>
         </Grid>
+        <StackPanel Margin="0,8,0,0"><DockPanel><Button Name="ImportButton" DockPanel.Dock="Right" Content="导入模板…" MinHeight="0" FontSize="12" Padding="4,0" BorderBrush="Transparent" Foreground="#476044" Background="Transparent" HorizontalAlignment="Right"/><Label Target="{Binding ElementName=LayoutsList}" Content="键盘模板" Padding="0,0,0,5"/></DockPanel><ComboBox Name="LayoutsList" MaxDropDownHeight="310" IsTextSearchEnabled="True" AutomationProperties.Name="键盘模板"/></StackPanel>
         <Border Height="1" Background="#D8DAD0" Margin="0,17,0,13"/>
         <DockPanel><Border DockPanel.Dock="Right" Background="#EAECE4" CornerRadius="5" Padding="2"><StackPanel Orientation="Horizontal"><RadioButton Name="Standard" Content="标准联动" GroupName="size"/><RadioButton Name="Independent" Content="独立调节" GroupName="size"/></StackPanel></Border><TextBlock Text="尺寸" FontSize="16" VerticalAlignment="Center" FontWeight="SemiBold"/></DockPanel>
         <TextBlock Name="ModeHint" TextWrapping="Wrap" Foreground="#586252" Margin="0,6,0,6" FontSize="12"/>

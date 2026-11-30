@@ -1,6 +1,6 @@
 import {updatePoint, modifierKey, contactHoldMs, typingTarget, advanceTip} from './key-contact.js?rev=549a3e2f';
 import {createBoxBehavior} from './box-behavior.js?rev=9ad967cd';
-import {keys,center,hitKey,keyboardPlate,drawKey} from './keyboard.js';
+import {readKeyboardTemplates,center,hitKey,keyboardPlate,drawKey} from './keyboard.js';
 import {loadArt,drawPet,drawPaws} from './pet-art.js?rev=59ac9b88';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
@@ -73,12 +73,16 @@ function mousePose(pointer,click,wheel,now,reduced){
     y:y+h/111*lerp(by,30+wheel.y,grip)-9*(1-grip)*(1-depth)};
   return {x,y,w,h,hit:depth>.68?button:null,target};
 }
-export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeInput=false,seed}={}){
+export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeInput=false,seed,keyboardTemplates,initialKeyboardTemplate}={}){
   const sessionSeed = seed ?? crypto.getRandomValues(new Uint32Array(1))[0];
   const behavior = createBoxBehavior(sessionSeed, performance.now());
   let behaviorTimer = 0, timerDue = Infinity;
   const ctx=canvas.getContext('2d');
-  const plate=keyboardPlate();
+  const layouts = readKeyboardTemplates(keyboardTemplates);
+  let keyboardId = layouts.has(initialKeyboardTemplate) ? initialKeyboardTemplate : 'windows';
+  let keys = layouts.get(keyboardId);
+  let plate = keyboardPlate(keys);
+  canvas.dataset.keyboardTemplate = keyboardId;
   const controller=new AbortController();
   const listen=(target,event,handler,options={})=>target.addEventListener(event,handler,{...options,signal:controller.signal});
   const listenInput=nativeInput?()=>{}:listen;
@@ -229,7 +233,7 @@ export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeI
       return;
     }
     const pos=onCanvas && stagePoint(e);
-    const key=pos && hitKey(pos.x,pos.y);
+    const key=pos && hitKey(pos.x,pos.y,keys);
     if(key){touches.set(e.pointerId,key.code);press(key.code,e.pointerId,now);}
     else{touches.set(e.pointerId,'mouse');moveMouse(e);pressMouse(0,e.pointerId,now);}
     if(onCanvas)canvas.setPointerCapture(e.pointerId);
@@ -349,7 +353,18 @@ export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeI
   const io=new IntersectionObserver(entries=>{const wasVisible=visible;visible=entries[0].isIntersecting;if(visible){if(!wasVisible)restartBehavior();schedule();}else{cancelAnimationFrame(raf);raf=0;reset();}});
   io.observe(canvas);
   const ready=loadArt(assetUrl).then(loaded=>{art=loaded;restartBehavior();schedule();});
-  return {ready,input,setSkin(value){
+  function setKeyboardTemplate(id) {
+    if (!layouts.has(id)) return false;
+    if (keyboardId === id) return true;
+    keyboardId = id;
+    keys = layouts.get(id);
+    plate = keyboardPlate(keys);
+    canvas.dataset.keyboardTemplate = id;
+    reset();
+    schedule();
+    return true;
+  }
+  return {ready,input,setKeyboardTemplate,setSkin(value){
     if(!['box','fox','bear'].includes(value))return;
     if (skin === value) return;
     skin=value;reset();schedule();

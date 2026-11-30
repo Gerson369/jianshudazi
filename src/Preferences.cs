@@ -58,9 +58,9 @@ namespace Gerson.InputPet {
         public Preferences Copy(){return (Preferences)MemberwiseClone();}
     }
     sealed class LayoutChoice {
-        public readonly string Name;
+        public readonly string Name, Family;
         public readonly List<Cap> Caps;
-        public LayoutChoice(string name,List<Cap> caps){Name=name;Caps=caps;}
+        public LayoutChoice(string name,List<Cap> caps,string family="Windows"){Name=name;Caps=caps;Family=family;}
         public double BoardWidth(bool animal){
             var b=Rect.Empty;foreach(var key in Caps)b.Union(key.Rect);
             b.Inflate(5,5);
@@ -69,11 +69,14 @@ namespace Gerson.InputPet {
         public override string ToString(){return Name+"  ·  "+Caps.Count+" 键";}
     }
     static class Layouts {
+        public static readonly string[] Families={"Windows","macOS","Linux"};
         public static readonly List<LayoutChoice> All=Read();
         static List<LayoutChoice> Read(){
             var layouts=new List<LayoutChoice>{new LayoutChoice("Gerson 108",Keyboard.Build().Values.ToList())};
-            using(var s=Assembly.GetExecutingAssembly().GetManifestResourceStream("layouts.xml"))
-                foreach(var e in XElement.Load(s).Elements("layout"))layouts.Add(Parse(e));
+            foreach(string resource in new[]{"layouts.xml","platform-layouts.xml"}){
+                using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(resource))
+                    foreach(var element in XElement.Load(stream).Elements("layout"))layouts.Add(Parse(element));
+            }
             var dir=Path.Combine(Preferences.Folder,"layouts");
             if(Directory.Exists(dir))foreach(string file in Directory.GetFiles(dir,"*.xml").OrderBy(f=>f,StringComparer.Ordinal)){
                 try {var custom=ReadFile(file);if(layouts.All(x=>x.Name!=custom.Name))layouts.Add(custom);}
@@ -94,6 +97,9 @@ namespace Gerson.InputPet {
         static LayoutChoice Parse(XElement e){
             string name=((string)e.Attribute("name")??"").Trim();
             if(e.Name!="layout" || name.Length==0 || name.Length>100)throw new FormatException("模板需要名称");
+            string familyId=(string)e.Attribute("family")??"windows";
+            string family=Families.FirstOrDefault(value=>String.Equals(value,familyId,StringComparison.OrdinalIgnoreCase));
+            if(family==null)throw new FormatException("未知的键盘平台");
             var list=new List<Cap>();
             foreach(var k in e.Elements("key")){
                 if(list.Count==512)throw new FormatException("最多支持 512 个键位");
@@ -107,7 +113,7 @@ namespace Gerson.InputPet {
             double right=list.Max(k=>k.Rect.Right),bottom=list.Max(k=>k.Rect.Bottom);
             double unit=Math.Min(19,Math.Min(407/right,89/bottom*1.22));
             double yUnit=unit/1.22, x=216-right*unit/2,y=246-bottom*yUnit/2;
-            return new LayoutChoice(name,list.Select(k=>new Cap(k.Id,k.Label,new Rect(x+k.Rect.X*unit,y+k.Rect.Y*yUnit,Math.Max(1,k.Rect.Width*unit-1.4),Math.Max(1,k.Rect.Height*yUnit-1.2)))).ToList());
+            return new LayoutChoice(name,list.Select(k=>new Cap(k.Id,k.Label,new Rect(x+k.Rect.X*unit,y+k.Rect.Y*yUnit,Math.Max(1,k.Rect.Width*unit-1.4),Math.Max(1,k.Rect.Height*yUnit-1.2)))).ToList(),family);
         }
     }
 }

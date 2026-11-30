@@ -16,10 +16,15 @@ const canvas = document.getElementById('play');
 window.buddyReady = false;
 const scene = mountScene(canvas, {
   nativeInput: true,
+  keyboardTemplates: KEYBOARD_TEMPLATE_XML,
+  initialKeyboardTemplate: window.initialKeyboardTemplate || (
+    navigator.platform.startsWith('Mac') ? 'macos' : navigator.platform.startsWith('Linux') ? 'linux' : 'windows'
+  ),
   assetUrl: file => art[file],
   onStatus: value => { canvas.dataset.status = value; },
   onFirstFrame: () => { window.buddyReady = true; }
 });
+window.keyBuddy = {setKeyboardTemplate: scene.setKeyboardTemplate};
 window.buddyInput = event => {
   if (event?.kind === 'skin') {
     if (!['box', 'fox', 'bear'].includes(event.skin)) return false;

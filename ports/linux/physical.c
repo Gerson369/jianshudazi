@@ -27,7 +27,7 @@ static const struct { const char *xkb, *dom; } names[] = {
     {"UP","ArrowUp"},{"LEFT","ArrowLeft"},{"DOWN","ArrowDown"},{"RGHT","ArrowRight"},
     {"NMLK","NumLock"},{"KPDV","NumpadDivide"},{"KPMU","NumpadMultiply"},
     {"KPSU","NumpadSubtract"},{"KPAD","NumpadAdd"},{"KPEN","NumpadEnter"},
-    {"KPDL","NumpadDecimal"},{"MUTE","AudioVolumeMute"},{"VOL-","AudioVolumeDown"},
+    {"KPDL","NumpadDecimal"},{"KPEQ","NumpadEqual"},{"MUTE","AudioVolumeMute"},{"VOL-","AudioVolumeDown"},
     {"VOL+","AudioVolumeUp"},{"I148","LaunchApp2"}
 };
 
@@ -40,7 +40,7 @@ static void physical_code(const char *name, char out[24]) {
     }
     if (strlen(name)!=4 || !g_ascii_isdigit(name[2]) || !g_ascii_isdigit(name[3])) return;
     int n=(name[2]-'0')*10+name[3]-'0';
-    if (!strncmp(name,"FK",2) && n>=1 && n<=12) g_snprintf(out,24,"F%d",n);
+    if (!strncmp(name,"FK",2) && n>=1 && n<=24) g_snprintf(out,24,"F%d",n);
     if (!strncmp(name,"AE",2) && n>=1 && n<=10) g_snprintf(out,24,"Digit%d",n%10);
     const char *letters=NULL;
     if (!strncmp(name,"AD",2)) letters="QWERTYUIOP";

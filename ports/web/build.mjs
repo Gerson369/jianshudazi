@@ -33,5 +33,8 @@ for (const name of ['body', 'characters', 'mouse', 'paw', 'box-motion']) {
 }
 const scene = await inlineModule('scene.js');
 const template = await readFile(path.join(out, 'stage.template.html'), 'utf8');
-await writeFile(path.join(out, 'stage.html'), template.replace('SCENE_MODULE', scene).replace('ARTWORK_DATA', JSON.stringify(assets)));
+const keyboards = await readFile(path.join(root, site, 'keyboard-templates.xml'), 'utf8');
+const html = template.replace('SCENE_MODULE', scene).replace('ARTWORK_DATA', JSON.stringify(assets))
+  .replace('KEYBOARD_TEMPLATE_XML', () => JSON.stringify(keyboards).replaceAll('<', '\\u003c'));
+await writeFile(path.join(out, 'stage.html'), html);
 console.log('Built offline ports/web/stage.html (' + cache.size + ' modules)');

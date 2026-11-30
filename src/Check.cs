@@ -20,6 +20,7 @@ namespace Gerson.InputPet {
             prefs.Save(optionsPath);var loaded=Preferences.Load(optionsPath);
             Expect(loaded.Width==353 && loaded.KeyboardPercent==77 && loaded.Character=="赤狐" && loaded.Layout=="TKL ANSI","saved appearance survives restart");
             CheckWidthControls(loaded);
+            CheckPlatformKeyboards(loaded,optionsPath);
             File.WriteAllText(optionsPath,"<pet width='353' keyboard='77' character='赤狐' layout='TKL ANSI'/>");
             var legacy=Preferences.Load(optionsPath);
             Expect(legacy.Independent && legacy.KeyboardWidth>0,"legacy manual width retained");
@@ -501,6 +502,33 @@ namespace Gerson.InputPet {
             var reach=new Vector(-112,108);
             var direction=new RotateTransform(Animal.ArmAngle(reach)).Value.Transform(new Vector(0,1));reach.Normalize();
             Expect(Vector.Multiply(reach,direction)>.999,"upper arm points toward the mouse from its root");
+        }
+        static void CheckPlatformKeyboards(Preferences saved,string optionsPath){
+            Preferences shown=null;
+            var settings=new PetSettings(saved,p=>shown=p.Copy(),p=>{});
+            var page=(Grid)settings.Content;
+            var families=(ComboBox)page.FindName("KeyboardFamily");
+            var templates=(ComboBox)page.FindName("LayoutsList");
+            Expect((string)families.SelectedItem=="Windows" && templates.SelectedItem==saved.Template,"legacy template opens in Windows list");
+            foreach(var family in new[]{"macOS","Linux"}){
+                families.SelectedItem=family;
+                Expect(templates.Items.Count>=2 && templates.Items.Cast<LayoutChoice>().All(x=>x.Family==family),"menu filters templates by family");
+                templates.SelectedIndex=1;
+                var selected=(LayoutChoice)templates.SelectedItem;
+                Expect(shown.Template==selected && saved.Layout=="TKL ANSI","selection previews without changing saved options");
+                shown.Save(optionsPath);
+                Expect(Preferences.Load(optionsPath).Template==selected,"cross-platform template survives restart");
+                var scene=new PetScene(()=>1000);scene.Configure(shown);
+                var meta=scene.KeyContactPoint(0x15b);var alt=scene.KeyContactPoint(0x38);
+                Expect(family=="macOS"?meta.X>alt.X:meta.X<alt.X,"modifier targets match the displayed family");
+                scene.Key(0x15b,true);
+                Point left,right;scene.HandTargets(1100,out left,out right);
+                Expect(scene.IsPressed(0x15b) && left==meta,"system key and fingertip share a template position");
+            }
+            families.SelectedItem="Windows";
+            templates.SelectedItem=saved.Template;
+            Expect(shown.Layout==saved.Layout,"can return to original Windows template");
+            settings.Close();
         }
         static void CheckWidthControls(Preferences saved){
             Preferences shown=null;

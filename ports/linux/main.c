@@ -238,6 +238,11 @@ static void activate(GtkApplication *app,Buddy *buddy) {
     g_object_unref(css);gtk_widget_set_name(buddy->window,"buddy");
 
     WebKitUserContentManager *manager=webkit_user_content_manager_new();
+    g_autofree char *startup = g_strdup_printf("window.initialKeyboardTemplate = '%s'", buddy->keyboard_template);
+    WebKitUserScript *script = webkit_user_script_new(startup, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME,
+        WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, NULL, NULL);
+    webkit_user_content_manager_add_script(manager, script);
+    webkit_user_script_unref(script);
     g_signal_connect(manager,"script-message-received::native",G_CALLBACK(native_message),buddy);
     webkit_user_content_manager_register_script_message_handler(manager,"native");
     buddy->view=WEBKIT_WEB_VIEW(webkit_web_view_new_with_user_content_manager(manager));
