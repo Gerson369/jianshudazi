@@ -1,9 +1,9 @@
 const releases = 'https://api.github.com/repos/Gerson369/jianshudazi/releases';
-const portableZip = /^JianShuDaZi-v[\d.]+-windows-(?:x64|x86|arm64)\.zip$/i;
-const cacheKey = 'jianshudazi.windows-downloads.v1';
+const installer = /^JianShuDaZi-(?:v\d+\.\d+\.\d+-windows-(?:x64|x86|arm64)\.zip|macOS-universal\.zip|linux-amd64\.deb)$/i;
+const cacheKey = 'jianshudazi.desktop-downloads.v1';
 const freshFor = 15 * 60 * 1000;
 
-export async function fetchWindowsDownloads(request) {
+export async function fetchDesktopDownloads(request) {
   let total = 0;
   for (let page = 1; ; page++) {
     const response = await request(`${releases}?per_page=100&page=${page}`, {
@@ -15,7 +15,7 @@ export async function fetchWindowsDownloads(request) {
     for (const release of batch) {
       if (release.draft || release.prerelease) continue;
       for (const asset of release.assets) {
-        if (asset.state !== 'uploaded' || !portableZip.test(asset.name)) continue;
+        if (asset.state !== 'uploaded' || !installer.test(asset.name)) continue;
         if (!Number.isSafeInteger(asset.download_count) || asset.download_count < 0) {
           throw new Error('Invalid download count');
         }
@@ -65,7 +65,7 @@ export async function refreshDownloadCount(element) {
   }
   let total;
   try {
-    total = await fetchWindowsDownloads(fetch);
+    total = await fetchDesktopDownloads(fetch);
   } catch {
     if (!previous) status.textContent = '统计暂不可用';
     return;

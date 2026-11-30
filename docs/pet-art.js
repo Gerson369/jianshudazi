@@ -90,10 +90,10 @@ function boxLayers(body, parts) {
   return { fixed, lid:splitCover("destination-in"), mount, tongue, underside, mountShade };
 }
 
-export async function loadArt() {
+export async function loadArt(assetUrl = file => new URL('./art/' + file, import.meta.url).href) {
   const entries = await Promise.all(["body", "characters", "mouse", "paw", "box-motion"].map(async name => {
     const image = new Image();
-    image.src = new URL("./art/" + name + ".webp", import.meta.url).href;
+    image.src = assetUrl(name + ".webp");
     await image.decode();
     return [name, image];
   }));

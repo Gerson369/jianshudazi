@@ -1,7 +1,7 @@
 import {updatePoint, modifierKey, contactHoldMs, typingTarget, advanceTip} from './key-contact.js?rev=549a3e2f';
 import {createBoxBehavior} from './box-behavior.js?rev=9ad967cd';
 import {keys,center,hitKey,keyboardPlate,drawKey} from './keyboard.js';
-import {loadArt,drawPet,drawPaws} from './pet-art.js?rev=500c472b';
+import {loadArt,drawPet,drawPaws} from './pet-art.js?rev=59ac9b88';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const ease=v=>{const t=clamp(v,0,1);return t*t*(3-2*t);};
@@ -73,7 +73,7 @@ function mousePose(pointer,click,wheel,now,reduced){
     y:y+h/111*lerp(by,30+wheel.y,grip)-9*(1-grip)*(1-depth)};
   return {x,y,w,h,hit:depth>.68?button:null,target};
 }
-export function mountScene(canvas,{onStatus=()=>{},seed}={}){
+export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeInput=false,seed}={}){
   const sessionSeed = seed ?? crypto.getRandomValues(new Uint32Array(1))[0];
   const behavior = createBoxBehavior(sessionSeed, performance.now());
   let behaviorTimer = 0, timerDue = Infinity;
@@ -81,6 +81,7 @@ export function mountScene(canvas,{onStatus=()=>{},seed}={}){
   const plate=keyboardPlate();
   const controller=new AbortController();
   const listen=(target,event,handler,options={})=>target.addEventListener(event,handler,{...options,signal:controller.signal});
+  const listenInput=nativeInput?()=>{}:listen;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const strikes=new Map(),buttons=new Map(),touches=new Map();
   let skin='box',art,alive=true,raf=0,visible=true,lastFrame=0,status='';
@@ -162,9 +163,11 @@ export function mountScene(canvas,{onStatus=()=>{},seed}={}){
     return {x:(e.clientX-rect.left-dx)/sx,y:(e.clientY-rect.top-dy)/sx};
   }
   function moveMouse(e){
-    const now=performance.now();
-    pointer.x=870+60*clamp(e.clientX/Math.max(1,window.innerWidth),0,1);
-    pointer.y=402+46*clamp(e.clientY/Math.max(1,window.innerHeight),0,1);
+    movePointer(e.clientX/Math.max(1,window.innerWidth),e.clientY/Math.max(1,window.innerHeight),performance.now());
+  }
+  function movePointer(x,y,now){
+    pointer.x=870+60*clamp(x,0,1);
+    pointer.y=402+46*clamp(y,0,1);
     lastMouse=now;wake(now);boxInput('tracking',now);
     if(!strikes.size && !buttons.size && !sampleWheel(roll,now).active)report('鼠标移动');
   }
@@ -192,7 +195,7 @@ export function mountScene(canvas,{onStatus=()=>{},seed}={}){
     if (settle) boxInput(null,now); else restartBehavior(now);
     lastActivity=now;report('待机');
   }
-  listen(window,'keydown',e=>{
+  listenInput(window,'keydown',e=>{
     if(isEditor(e.target)||e.isComposing||!keys.has(e.code))return;
     if(isControl(e.target) && ['Enter','Space','Tab'].includes(e.code))return;
     const modifier=modifierKey(e.code);
@@ -200,7 +203,7 @@ export function mountScene(canvas,{onStatus=()=>{},seed}={}){
     if(document.activeElement===canvas && !e.metaKey && !e.ctrlKey && !e.altKey && ['Space','Home','End','PageUp','PageDown','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
     press(e.code,'keyboard',performance.now());
   });
-  listen(window,'keyup',e=>release(e.code,'keyboard',performance.now()));
+  listenInput(window,'keyup',e=>release(e.code,'keyboard',performance.now()));
   // Chording sends pointermove for intermediate presses/releases, not another pointerdown.
   const buttonMasks=[1,4,2];
   function syncMouseButtons(source,mask,now){
@@ -211,13 +214,13 @@ export function mountScene(canvas,{onStatus=()=>{},seed}={}){
   }
 
   const observe={capture:true,passive:true};
-  listen(window,'pointermove',e=>{
+  listenInput(window,'pointermove',e=>{
     if(e.pointerType==='mouse'){
       moveMouse(e);
       syncMouseButtons(e.pointerId,e.buttons,performance.now());
     }else if(touches.get(e.pointerId)==='mouse')moveMouse(e);
   },observe);
-  listen(window,'pointerdown',e=>{
+  listenInput(window,'pointerdown',e=>{
     if(e.button<0||e.button>2)return;
     const now=performance.now(),onCanvas=e.target===canvas;
     if(onCanvas)canvas.focus({preventScroll:true});
@@ -238,24 +241,51 @@ export function mountScene(canvas,{onStatus=()=>{},seed}={}){
     else if(e.pointerType==='mouse')syncMouseButtons(e.pointerId,e.type==='pointercancel'?0:e.buttons,now);
     touches.delete(e.pointerId);
   }
-  listen(window,'pointerup',endPointer,observe);
-  listen(window,'pointercancel',endPointer,observe);
-  listen(canvas,'lostpointercapture',e=>{if(touches.has(e.pointerId))endPointer(e);});
-  listen(canvas,'contextmenu',e=>e.preventDefault());
-  listen(canvas,'auxclick',e=>{if(e.button===1)e.preventDefault();});
-  listen(canvas,'mousedown',e=>{if(e.button===1)e.preventDefault();});
+  listenInput(window,'pointerup',endPointer,observe);
+  listenInput(window,'pointercancel',endPointer,observe);
+  listenInput(canvas,'lostpointercapture',e=>{if(touches.has(e.pointerId))endPointer(e);});
+  listenInput(canvas,'contextmenu',e=>e.preventDefault());
+  listenInput(canvas,'auxclick',e=>{if(e.button===1)e.preventDefault();});
+  listenInput(canvas,'mousedown',e=>{if(e.button===1)e.preventDefault();});
   const isWheelInput=e=>!e.ctrlKey && !e.metaKey && !!(e.deltaY||e.deltaX);
   // Only the interactive canvas consumes scrolling; the rest of the document stays native.
-  listen(canvas,'wheel',e=>{if(isWheelInput(e))e.preventDefault();},{passive:false});
-  listen(window,'wheel',e=>{
+  listenInput(canvas,'wheel',e=>{if(isWheelInput(e))e.preventDefault();},{passive:false});
+  listenInput(window,'wheel',e=>{
     if(!isWheelInput(e))return;
-    const now=performance.now(),horizontal=Math.abs(e.deltaX)>Math.abs(e.deltaY);
+    scroll(e.deltaX,e.deltaY,performance.now());
+  },observe);
+  function scroll(dx,dy,now){
+    const horizontal=Math.abs(dx)>Math.abs(dy);
     // DOM deltaY is positive toward the bottom, the painted wheel's positive turn is up.
-    const sign=Math.sign(horizontal?e.deltaX:-e.deltaY);
+    const sign=Math.sign(horizontal?dx:-dy);
     roll=startWheel(roll,sign,horizontal,now);
     lastMouse=now;wake(now);boxInput('scrolling',now,sign);report(horizontal?(sign>0?'滚轮向右':'滚轮向左'):(sign>0?'滚轮向上':'滚轮向下'));
-  },observe);
-  listen(window,'blur',()=>reset(true));
+  }
+  listenInput(window,'blur',()=>reset(true));
+  function input(event){
+    if(!nativeInput || !alive || !event)return false;
+    const now=performance.now();
+    switch(event.kind){
+      case 'key':
+        if(!keys.has(event.code) || typeof event.down!=='boolean')return false;
+        if(event.down)press(event.code,'native',now);else release(event.code,'native',now);
+        break;
+      case 'pointer': {
+        if(!Number.isFinite(event.x)||!Number.isFinite(event.y)||!Number.isInteger(event.buttons))return false;
+        const x=clamp(event.x,0,1),y=clamp(event.y,0,1);
+        if(pointer.x!==870+60*x || pointer.y!==402+46*y)movePointer(x,y,now);
+        syncMouseButtons('native',event.buttons,now);
+        break;
+      }
+      case 'wheel':
+        if(!Number.isFinite(event.dx)||!Number.isFinite(event.dy)||!(event.dx||event.dy))return false;
+        scroll(event.dx,event.dy,now);
+        break;
+      case 'reset':reset(true);break;
+      default:return false;
+    }
+    return true;
+  }
   function animate(now){
     raf=0;
     if(!alive||!art||!visible||document.hidden)return;
@@ -307,6 +337,7 @@ export function mountScene(canvas,{onStatus=()=>{},seed}={}){
     drawPet(ctx,art,state);
     drawMouse(ctx,art.mouse,mouse,wheel,reduced.matches);
     drawPaws(ctx,art,state);
+    if(onFirstFrame){onFirstFrame();onFirstFrame=null;}
     if(idle>1250&&!held.length&&!clicks.length)report('待机');
     raf=requestAnimationFrame(animate);
   }
@@ -317,8 +348,8 @@ export function mountScene(canvas,{onStatus=()=>{},seed}={}){
   const ro=new ResizeObserver(resize);ro.observe(canvas);resize();
   const io=new IntersectionObserver(entries=>{const wasVisible=visible;visible=entries[0].isIntersecting;if(visible){if(!wasVisible)restartBehavior();schedule();}else{cancelAnimationFrame(raf);raf=0;reset();}});
   io.observe(canvas);
-  const ready=loadArt().then(loaded=>{art=loaded;restartBehavior();schedule();});
-  return {ready,setSkin(value){
+  const ready=loadArt(assetUrl).then(loaded=>{art=loaded;restartBehavior();schedule();});
+  return {ready,input,setSkin(value){
     if(!['box','fox','bear'].includes(value))return;
     if (skin === value) return;
     skin=value;reset();schedule();

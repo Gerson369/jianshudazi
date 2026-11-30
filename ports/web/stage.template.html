@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data:; img-src data:; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>键鼠搭子</title>
+<style>
+html,body,#play{margin:0;width:100%;height:100%;background:transparent;overflow:hidden}
+#play{display:block}
+</style>
+<canvas id="play" aria-label="键盘和鼠标联动桌宠"></canvas>
+<script type="module">
+import { mountScene } from 'SCENE_MODULE';
+const art = ARTWORK_DATA;
+const canvas = document.getElementById('play');
+window.buddyReady = false;
+const scene = mountScene(canvas, {
+  nativeInput: true,
+  assetUrl: file => art[file],
+  onStatus: value => { canvas.dataset.status = value; },
+  onFirstFrame: () => { window.buddyReady = true; }
+});
+window.buddyInput = event => {
+  if (event?.kind === 'skin') {
+    if (!['box', 'fox', 'bear'].includes(event.skin)) return false;
+    scene.setSkin(event.skin);
+    return true;
+  }
+  return scene.input(event);
+};
+scene.ready.catch(error => { console.error('Failed to load desktop artwork', error); });
+</script>
+</html>

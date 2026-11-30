@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=键鼠搭子
+Name[en]=Keyboard & Mouse Buddy
+Comment=在 X11 桌面跟随键盘和鼠标动作
+Exec=jianshudazi
+Icon=jianshudazi
+Categories=Utility;
+Terminal=false
+StartupNotify=false

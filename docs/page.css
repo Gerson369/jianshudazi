@@ -164,6 +164,15 @@ kbd { display: inline-block; padding: 0 5px; font: 600 .9em/1.45 ui-monospace, m
 .features figcaption { padding: 14px 2px 0; }
 .features h3, .usage-notes h3 { margin: 0; color: var(--ink); font-size: 18px; font-weight: 670; line-height: 1.45; }
 .features p, .usage-notes p, .support p { margin-top: 6px; font-size: 15px; color: var(--muted); line-height: 1.75; }
+#install-desktop { scroll-margin-top: 16px; }
+.install-link { display: inline-block; margin-bottom: 12px; font-size: 14px; }
+.install-command { margin: 12px 0 20px; padding: 12px 14px; overflow-x: auto; background: var(--key-face); border: 1px solid var(--line); border-radius: 8px; }
+.install-command code { font: 14px/1.6 ui-monospace, monospace; }
+.install-platforms { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,280px),1fr)); gap: 20px 36px; }
+.install-platforms h3 { margin: 0; font-size: 18px; }
+.install-platforms p { margin: 6px 0; color: var(--muted); }
+.install-platforms a { display: inline-block; margin-top: 4px; }
+
 .desk-footer { display: grid; gap: clamp(24px, 3vw, 40px); padding-block: clamp(24px, 3vw, 40px); border-top: 1px solid var(--line); }
 .usage-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(14px, 2vw, 28px); }
 .usage-columns article { padding: clamp(16px, 2.2vw, 30px); border: 1px solid var(--line); border-radius: 12px; }
