@@ -1,4 +1,4 @@
-import { mountScene } from './scene.js?rev=499a2e16';
+import { mountScene } from './scene.js?rev=5aa73a78';
 
 import { refreshDownloadCount } from './downloads.js?rev=56791fc9';
 
@@ -32,13 +32,19 @@ let scene;
 let skin = 'box';
 
 for (const button of skins) {
-  button.addEventListener('click', () => {
+  button.addEventListener('click', event => {
     skin = button.dataset.skin;
     skinNote.textContent = skinNotes[skin];
     for (const item of skins) item.setAttribute('aria-pressed', String(item === button));
     scene?.setSkin(skin);
-    canvas.focus({preventScroll:true});
+    if (event.detail > 0) canvas.focus({preventScroll:true});
   });
+}
+// The fallback is used when the host does not grant native fullscreen.
+const surroundingSections = document.querySelectorAll('.skip, .mast, main > :not(.workbench), .workbench > :not(.studio)');
+function expandInline(enabled) {
+  studio.classList.toggle('expanded', enabled);
+  for (const section of surroundingSections) section.inert = enabled;
 }
 function showSize() {
   const large = !!document.fullscreenElement || studio.classList.contains('expanded');
@@ -48,18 +54,29 @@ function showSize() {
 }
 expand.addEventListener('click', async () => {
   if (document.fullscreenElement) await document.exitFullscreen();
-  else if (studio.classList.contains('expanded')) studio.classList.remove('expanded');
+  else if (studio.classList.contains('expanded')) expandInline(false);
   else {
     try { await studio.requestFullscreen(); }
-    catch { studio.classList.add('expanded'); }
+    catch { expandInline(true); }
   }
   showSize();
-  canvas.focus({preventScroll:true});
+  const activeControl = expand.getAttribute('aria-pressed') === 'true' ? canvas : expand;
+  activeControl.focus({preventScroll:true});
 });
 document.addEventListener('fullscreenchange', showSize);
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && studio.classList.contains('expanded')) {
-    studio.classList.remove('expanded'); showSize(); expand.focus();
+  if (!studio.classList.contains('expanded')) return;
+  if (e.key === 'Escape') {
+    expandInline(false);
+    showSize();
+    expand.focus();
+  } else if (e.key === 'Tab') {
+    const lastSkin = skins[skins.length - 1];
+    const edge = e.shiftKey ? expand : lastSkin;
+    if (document.activeElement === edge) {
+      e.preventDefault();
+      (e.shiftKey ? lastSkin : expand).focus();
+    }
   }
 });
 try {

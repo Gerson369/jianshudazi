@@ -152,7 +152,10 @@ export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeI
     const item=strikes.get(code);
     if(!item || !item.sources.delete(source))return;
     lastActivity = now;
-    if(!item.sources.size && item.contactAt!==null)item.end=Math.max(now,item.contactAt+contactHoldMs);
+    if (!item.sources.size) {
+      if (!visible || document.hidden) strikes.delete(code);
+      else if (item.contactAt !== null) item.end = Math.max(now,item.contactAt+contactHoldMs);
+    }
     keyUntil=now+400;boxInput(null,now);
   }
   function resize(){
@@ -350,7 +353,18 @@ export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeI
   listen(reduced,'change',()=>restartBehavior());
   listen(document,'visibilitychange',()=>{if(document.hidden){reset();cancelAnimationFrame(raf);raf=0;}else {restartBehavior();schedule();}});
   const ro=new ResizeObserver(resize);ro.observe(canvas);resize();
-  const io=new IntersectionObserver(entries=>{const wasVisible=visible;visible=entries[0].isIntersecting;if(visible){if(!wasVisible)restartBehavior();schedule();}else{cancelAnimationFrame(raf);raf=0;reset();}});
+  const io=new IntersectionObserver(entries=>{
+    const wasVisible = visible;
+    visible = entries[entries.length - 1].isIntersecting;
+    if (visible) {
+      if (!wasVisible) restartBehavior();
+      schedule();
+    } else {
+      stopBehaviorTimer(); cancelAnimationFrame(raf); raf = 0;
+      // Completed taps have no visible frame to paint. Preserve physically held inputs.
+      for (const [code, note] of strikes) if (!note.sources.size) strikes.delete(code);
+    }
+  });
   io.observe(canvas);
   const ready=loadArt(assetUrl).then(loaded=>{art=loaded;restartBehavior();schedule();});
   function setKeyboardTemplate(id) {
