@@ -26,27 +26,52 @@ export async function fetchWindowsDownloads(request) {
   }
 }
 
-function showCount(element, total, at, stale) {
-  const day = new Date(at).toLocaleDateString('zh-CN');
-  element.textContent = `累计下载 ${total.toLocaleString('zh-CN')} 次${stale ? '（上次统计）' : ''}`;
-  element.title = `GitHub 各正式版 Windows 免安装包下载次数 · ${day} 统计`;
+function validCount(total, at) {
+  return Number.isSafeInteger(total) && total >= 0 && Number.isSafeInteger(at) && at > 0;
 }
 
 export async function refreshDownloadCount(element) {
+  const value = element?.querySelector('[data-download-value]');
+  const status = element?.querySelector('[data-download-status]');
+  if (!value || !status) return;
+
+  function show(total, at, live) {
+    value.textContent = total.toLocaleString('zh-CN');
+    const date = new Date(at).toLocaleDateString('zh-CN', {timeZone:'Asia/Shanghai'});
+    status.textContent = live ? `更新于 ${date}` : `上次统计 · ${date}`;
+  }
+
+  const count = /^\d+$/.test(element.dataset.count) ? Number(element.dataset.count) : NaN;
+  const snapshotAt = Date.parse(element.dataset.snapshot);
+  let previous = validCount(count, snapshotAt) ? {total:count, at:snapshotAt} : null;
   try {
     const cached = JSON.parse(localStorage.getItem(cacheKey));
     const now = Date.now();
-    if (cached && Number.isSafeInteger(cached.total) && cached.total >= 0 &&
-        Number.isSafeInteger(cached.at) && cached.at >= Date.parse(element.dataset.snapshot) && cached.at <= now) {
-      const stale = now - cached.at >= freshFor;
-      showCount(element, cached.total, cached.at, stale);
-      if (!stale) return;
+    if (cached && validCount(cached.total, cached.at) && cached.at <= now &&
+        (!previous || cached.at >= previous.at)) {
+      previous = cached;
+      if (now - cached.at < freshFor) {
+        show(cached.total, cached.at, false);
+        return;
+      }
     }
-  } catch { /* Storage may be unavailable in private browsing. */ }
+  } catch { /* Storage can be blocked in private browsing. */ }
+
+  if (previous) {
+    show(previous.total, previous.at, false);
+  } else {
+    value.textContent = '—';
+    status.textContent = '正在获取统计';
+  }
+  let total;
   try {
-    const total = await fetchWindowsDownloads(fetch);
-    const at = Date.now();
-    showCount(element, total, at, false);
-    localStorage.setItem(cacheKey, JSON.stringify({total, at}));
-  } catch { /* Keep the most recent verified count and its date. */ }
+    total = await fetchWindowsDownloads(fetch);
+  } catch {
+    if (!previous) status.textContent = '统计暂不可用';
+    return;
+  }
+  const at = Date.now();
+  show(total, at, true);
+  try { localStorage.setItem(cacheKey, JSON.stringify({total, at})); } catch { /* Display works without storage. */ }
 }
+

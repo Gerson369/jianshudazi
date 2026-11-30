@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" href="./favicon.png">
   <script>if (new URLSearchParams(location.search).get('embed') === '1') document.documentElement.classList.add('embedded');</script>
   <script src="./theme.js?rev=9d6e815f"></script>
-  <link rel="stylesheet" href="./page.css?rev=8802ac0c">
+  <link rel="stylesheet" href="./page.css?rev=f85eb2b6">
 </head>
 <body>
   <a class="skip" href="#play">跳到互动区</a>
@@ -74,56 +74,76 @@
           <p>桌面上的工具箱有两只机械手。左手跟着你敲键盘，右手跟着你点鼠标。</p>
           <p>Windows 版可以留在桌面上，切到其他应用也会跟手。Mac 和 Linux 用户可以直接在这里体验网页版。</p>
           <div class="package">
-            <div class="release-info">
-              <small>v1.2.10 · Windows x64</small>
-              <small id="download-count" data-snapshot="2026-11-30T13:47:45Z" title="GitHub 各正式版 Windows 免安装包下载次数 · 2026/11/30 统计">累计下载 78 次（上次统计）</small>
+            <div id="download-count" class="download-stat" data-snapshot="2026-11-30T14:10:26Z" data-count="78">
+              <div class="stat-total"><strong data-download-value>78</strong><span>次</span></div>
+              <div class="stat-caption">
+                <span class="stat-label">累计下载</span>
+                <small><a href="https://github.com/Gerson369/jianshudazi/releases">GitHub</a> · <span data-download-status>上次统计 · 2026/11/30</span></small>
+              </div>
             </div>
-            <a class="get" href="https://github.com/Gerson369/jianshudazi/releases/download/v1.2.10/JianShuDaZi-v1.2.10-windows-x64.zip">下载免安装版 <span aria-hidden="true">↓</span></a>
+            <div class="download-action">
+              <a class="get" href="https://github.com/Gerson369/jianshudazi/releases/download/v1.2.10/JianShuDaZi-v1.2.10-windows-x64.zip">下载免安装版 <span aria-hidden="true">↓</span></a>
+              <small>v1.2.10 · Windows x64</small>
+            </div>
             <p class="download-hint">解压后打开「键鼠搭子.exe」。右键托盘图标，可更换键盘布局，调整桌宠和键盘大小。</p>
             <button id="copy-site-link" type="button" class="share-link" aria-live="polite">复制体验页链接</button>
           </div>
         </section>
       </aside>
     </div>
-    <section class="details" aria-labelledby="features-heading">
-      <h2 id="features-heading">工作台上的小动作</h2>
-      <dl class="features">
-        <div><dt>轻点空格</dt><dd>看左手从上一颗键移到长空格。指尖碰到键帽的那一刻，键帽才会压低、变亮。</dd></div>
-        <div><dt>向上拨，再向下拨</dt><dd>往上滚时，指尖从滚轮下沿往上推。换个方向，它又会顺着滚轮往回拨。</dd></div>
-        <div><dt>一边打字，一边点鼠标</dt><dd>只动鼠标时，搭子的目光会跟过去。边打字边用鼠标时，它会把目光留在键盘上。</dd></div>
-        <div><dt>让工具箱歇一会儿</dt><dd>停手后，它有时会晃晃提手，有时会解开橙色扣子，把盖子掀开一条缝。</dd></div>
-      </dl>
-    </section>
-    <section class="usage-notes" id="live-and-privacy" aria-labelledby="usage-heading">
-      <h2 id="usage-heading">把搭子带上桌面</h2>
-      <div>
-        <article>
-          <h3>直播与录屏</h3>
-          <p>共享 Windows 桌面时，可以把搭子拖到画面角落，让观众看到你敲了哪个键。背景透明，窗口保持置顶。需要让出画面时，右键托盘图标就能暂停联动或隐藏搭子。</p>
-        </article>
-        <article>
-          <h3>输入留在设备上</h3>
-          <p>搭子只用键位和鼠标动作驱动画面。它不读取其他应用的文本框，也不保存或上传你输入的内容。Windows 版离线也能跟手，检查和下载更新时才需要联网。网页版加载资源、获取 GitHub 下载次数时会联网。</p>
-        </article>
+    <section class="details" id="actions" aria-labelledby="features-heading">
+      <h2 id="features-heading">搭子的四个小动作</h2>
+      <div class="features">
+        <figure>
+          <img src="./feature-space.webp" width="600" height="270" loading="lazy" alt="工具箱的左手落在空格键上">
+          <figcaption><h3>指尖落键</h3><p>敲一下空格。左手先移过去，碰到键帽时，空格键才压下、亮起。</p></figcaption>
+        </figure>
+        <figure>
+          <img src="./feature-wheel.webp" width="600" height="270" loading="lazy" alt="并排展示工具箱指尖往上、往下拨滚轮的动作">
+          <figcaption><h3>指腹拨轮</h3><p>慢慢滚一格，看指尖沿着滚轮拨过去。反向滚动，它也跟着换方向。</p></figcaption>
+        </figure>
+        <figure>
+          <img src="./feature-duet.webp" width="600" height="270" loading="lazy" alt="赤狐左爪按住 S 键，右爪同时点下鼠标右键">
+          <figcaption><h3>左右手配合</h3><p>换上赤狐，按住 S 再点鼠标右键。左爪留在 S 上，右爪同时按下鼠标。</p></figcaption>
+        </figure>
+        <figure>
+          <img src="./feature-idle.webp" width="600" height="270" loading="lazy" alt="工具箱松开橙色锁扣，微微掀起上盖">
+          <figcaption><h3>歇会儿，掀个盖</h3><p>停手片刻。工具箱有时会晃晃提手，有时会松开橙色锁扣，露出一条盖缝。</p></figcaption>
+        </figure>
       </div>
     </section>
-    <footer>
+    <div class="desk-footer">
+      <section class="usage-notes" id="live-and-privacy" aria-labelledby="usage-heading">
+        <h2 id="usage-heading">直播与隐私</h2>
+        <div class="usage-columns">
+          <article>
+            <h3>把搭子放进直播画面</h3>
+            <p>共享 Windows 桌面时，把搭子拖到画面一角。它的背景透明，窗口置顶，观众能看见点亮的键。</p>
+            <p>输入密码前，可以右键托盘图标，暂停联动或隐藏搭子。</p>
+          </article>
+          <article>
+            <h3>键鼠动作在本机处理</h3>
+            <p>搭子只用键位和鼠标动作驱动动画，不读取文本框，也不保存或上传输入记录。</p>
+            <p>Windows 版断网可用，检查和下载更新时才联网。网页版联网加载页面，并从 GitHub 获取下载次数。</p>
+          </article>
+        </div>
+      </section>
       <section class="support" id="support" aria-labelledby="support-heading">
+        <a class="support-code" href="./appreciation-code.png" aria-label="放大微信赞赏码">
+          <img src="./appreciation-code.png" width="516" height="516" alt="键鼠搭子作者的微信赞赏码" loading="lazy">
+        </a>
         <div class="support-copy">
           <h2 id="support-heading">微信赞赏</h2>
-          <p>谢谢你支持键鼠搭子的后续开发。</p>
-          <p class="scan-hint">用微信扫一扫，或点开大图后在微信内长按识别。</p>
+          <p>如果喜欢这个小工具，欢迎支持我继续打磨它。</p>
+          <p class="scan-hint">微信扫一扫 · 点击可放大</p>
         </div>
-        <a class="support-code" href="./appreciation-code.png" aria-label="放大微信赞赏码">
-          <img src="./appreciation-code.png" width="176" height="176" alt="键鼠搭子作者的微信赞赏码" loading="lazy">
-        </a>
       </section>
-      <div class="fine-print">
-        <p>Windows 桌面版解压运行一次，默认自动更新。<a href="https://github.com/Gerson369/jianshudazi/blob/main/CHANGELOG.md">版本记录 ↗</a></p>
-        <p>键鼠搭子由 Gerson369 个人开发，免费使用。禁止收费转卖或修改后发布。</p>
-      </div>
+    </div>
+    <footer class="fine-print">
+      <p>Windows 版首次运行后会自动更新。<a href="https://github.com/Gerson369/jianshudazi/blob/main/CHANGELOG.md">版本记录 ↗</a></p>
+      <p>Gerson369 个人开发，可免费使用。禁止收费转卖或修改后发布。</p>
     </footer>
   </main>
-  <script type="module" src="./page.js?rev=db67da72"></script>
+  <script type="module" src="./page.js?rev=fd810a03"></script>
 </body>
 </html>
