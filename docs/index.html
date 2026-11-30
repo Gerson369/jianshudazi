@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f7f7f2">
+  <meta name="theme-color" content="#f7f6f2">
   <title>键鼠搭子 · 互动工作台与 Windows 下载</title>
   <meta name="description" content="在工作台上试用工具箱、赤狐和奶油熊。敲键、移动鼠标、点击或拨动滚轮，搭子都会跟着动。">
   <link rel="canonical" href="https://gerson369.github.io/jianshudazi/">
@@ -12,8 +12,8 @@
   <meta property="og:image" content="https://gerson369.github.io/jianshudazi/poster.webp">
   <link rel="icon" type="image/png" href="./favicon.png">
   <script>if (new URLSearchParams(location.search).get('embed') === '1') document.documentElement.classList.add('embedded');</script>
-  <script src="./theme.js?rev=4384c2c4"></script>
-  <link rel="stylesheet" href="./page.css?rev=de0dc9c6">
+  <script src="./theme.js?rev=9d6e815f"></script>
+  <link rel="stylesheet" href="./page.css?rev=8802ac0c">
 </head>
 <body>
   <a class="skip" href="#play">跳到互动区</a>
@@ -22,7 +22,7 @@
       <a class="brand" href="./"><img src="./favicon.png" width="40" height="40" alt="">键鼠搭子</a>
       <nav aria-label="项目导航">
         <a href="#resources">下载</a>
-        <a href="#share">分享</a>
+        <a href="#support">赞赏</a>
         <a href="https://github.com/Gerson369/jianshudazi">GitHub <span aria-hidden="true">↗</span></a>
       </nav>
       <label class="theme-picker" hidden>
@@ -50,7 +50,7 @@
             <img class="poster" src="./poster.webp?rev=f29e4bf6" alt="工具箱桌宠、全尺寸键盘和右侧鼠标">
             <noscript><p class="notice">开启 JavaScript 即可体验实时联动。</p></noscript>
           </div>
-          <p id="guide">试试同时按住 <kbd>Shift</kbd> 和 <kbd>A</kbd>，或在页面任意位置移动鼠标、点击和拨动滚轮。触屏可以点键帽。</p>
+          <p id="guide">按一下 <kbd>空格</kbd> 看指尖落键。整页都能试鼠标和滚轮，触屏可直接点键帽。</p>
         </div>
         <section class="controls" aria-label="形象设置">
           <h2 id="skin-heading" class="sr-only">选择搭子</h2>
@@ -60,9 +60,9 @@
               <button type="button" data-skin="box" title="工具箱" aria-label="工具箱" aria-pressed="true"><span class="portrait" aria-hidden="true"></span></button>
             </div>
             <div class="skin-group" role="group" aria-labelledby="preview-skins">
-              <span class="group-label" id="preview-skins">预览形象</span>
-              <button type="button" data-skin="fox" title="赤狐（预览）" aria-label="赤狐（预览）" aria-pressed="false"><span class="portrait" aria-hidden="true"></span></button>
-              <button type="button" data-skin="bear" title="奶油熊（预览）" aria-label="奶油熊（预览）" aria-pressed="false"><span class="portrait" aria-hidden="true"></span></button>
+              <span class="group-label" id="preview-skins">半成品</span>
+              <button type="button" data-skin="fox" title="赤狐（半成品）" aria-label="赤狐（半成品）" aria-pressed="false"><span class="portrait" aria-hidden="true"></span></button>
+              <button type="button" data-skin="bear" title="奶油熊（半成品）" aria-label="奶油熊（半成品）" aria-pressed="false"><span class="portrait" aria-hidden="true"></span></button>
             </div>
           </div>
           <p class="skin-note sr-only" id="skin-note">左手敲键，右手握鼠标。让工具箱歇一会儿，看看它的提手。</p>
@@ -71,49 +71,59 @@
       <aside class="resources" id="resources" aria-label="产品介绍与下载">
         <section class="download" aria-labelledby="download-heading">
           <h2 id="download-heading">键鼠搭子</h2>
-          <p>敲键时，搭子会伸手去按，指尖落下的那一刻键帽才亮起。移动鼠标、点击左右键或拨动滚轮，它也会跟着动。</p>
-          <p>Windows 桌宠能在你切换应用后继续跟着打字。使用 Mac 或 Linux 时，可以直接在这个网页上玩。</p>
+          <p>桌面上的工具箱有两只机械手。左手跟着你敲键盘，右手跟着你点鼠标。</p>
+          <p>Windows 版可以留在桌面上，切到其他应用也会跟手。Mac 和 Linux 用户可以直接在这里体验网页版。</p>
           <div class="package">
             <div class="release-info">
               <small>v1.2.10 · Windows x64</small>
-              <small id="download-count" data-snapshot="2026-11-29T14:47:00Z" title="GitHub 各正式版 Windows 免安装包下载次数 · 2026/11/29 统计">累计下载 70 次（上次统计）</small>
+              <small id="download-count" data-snapshot="2026-11-30T13:47:45Z" title="GitHub 各正式版 Windows 免安装包下载次数 · 2026/11/30 统计">累计下载 78 次（上次统计）</small>
             </div>
             <a class="get" href="https://github.com/Gerson369/jianshudazi/releases/download/v1.2.10/JianShuDaZi-v1.2.10-windows-x64.zip">下载免安装版 <span aria-hidden="true">↓</span></a>
-            <p class="download-hint">解压后打开「键鼠搭子.exe」。右键托盘图标即可调整形象、键盘布局和大小。</p>
+            <p class="download-hint">解压后打开「键鼠搭子.exe」。右键托盘图标，可更换键盘布局，调整桌宠和键盘大小。</p>
+            <button id="copy-site-link" type="button" class="share-link" aria-live="polite">复制体验页链接</button>
           </div>
         </section>
       </aside>
     </div>
     <section class="details" aria-labelledby="features-heading">
-      <h2 id="features-heading">敲键之间的小动作</h2>
+      <h2 id="features-heading">工作台上的小动作</h2>
       <dl class="features">
-        <div><dt>键帽在指尖落下时亮起</dt><dd>从字母键跳到空格，搭子的手会先移过去。哪怕轻轻一点就松开，也能看见落键的瞬间。</dd></div>
-        <div><dt>连滚轮都有方向</dt><dd>点左键和点右键，指尖落在不同的位置。往上滚时指尖往上拨，往下滚时动作也跟着反过来。</dd></div>
-        <div><dt>目光跟着手上的事</dt><dd>单独动鼠标，它会看向鼠标。两只手同时忙起来时，它会把注意力留给键盘。</dd></div>
-        <div><dt>停手后，工具箱也有事做</dt><dd>让它自己待一会儿，有时会眨眼、张望，有时会晃一晃提手，偶尔还会掀开盖子。</dd></div>
+        <div><dt>轻点空格</dt><dd>看左手从上一颗键移到长空格。指尖碰到键帽的那一刻，键帽才会压低、变亮。</dd></div>
+        <div><dt>向上拨，再向下拨</dt><dd>往上滚时，指尖从滚轮下沿往上推。换个方向，它又会顺着滚轮往回拨。</dd></div>
+        <div><dt>一边打字，一边点鼠标</dt><dd>只动鼠标时，搭子的目光会跟过去。边打字边用鼠标时，它会把目光留在键盘上。</dd></div>
+        <div><dt>让工具箱歇一会儿</dt><dd>停手后，它有时会晃晃提手，有时会解开橙色扣子，把盖子掀开一条缝。</dd></div>
       </dl>
     </section>
-    <footer>
-      <div class="fine-print">
-        <p>Windows 桌面版从 v1.2.10 起默认自动更新。解压运行一次，后续版本就能自动跟上。 <a href="https://github.com/Gerson369/jianshudazi/blob/main/CHANGELOG.md">版本记录 ↗</a></p>
-        <p>键鼠搭子由 Gerson369 个人开发，免费使用。禁止收费转卖或修改后发布。</p>
+    <section class="usage-notes" id="live-and-privacy" aria-labelledby="usage-heading">
+      <h2 id="usage-heading">把搭子带上桌面</h2>
+      <div>
+        <article>
+          <h3>直播与录屏</h3>
+          <p>共享 Windows 桌面时，可以把搭子拖到画面角落，让观众看到你敲了哪个键。背景透明，窗口保持置顶。需要让出画面时，右键托盘图标就能暂停联动或隐藏搭子。</p>
+        </article>
+        <article>
+          <h3>输入留在设备上</h3>
+          <p>搭子只用键位和鼠标动作驱动画面。它不读取其他应用的文本框，也不保存或上传你输入的内容。Windows 版离线也能跟手，检查和下载更新时才需要联网。网页版加载资源、获取 GitHub 下载次数时会联网。</p>
+        </article>
       </div>
-      <section class="sharing" id="share" aria-labelledby="share-heading">
-        <img src="./site-qr.png" width="92" height="92" alt="扫码打开键鼠搭子在线体验页">
-        <div><h2 id="share-heading">分享体验页</h2><a href="./site-qr.png" download="键鼠搭子-网站二维码.png">保存二维码 <span aria-hidden="true">↓</span></a></div>
-      </section>
+    </section>
+    <footer>
       <section class="support" id="support" aria-labelledby="support-heading">
-        <div>
-          <h2 id="support-heading">赞赏作者</h2>
-          <p>如果喜欢这个陪你敲键盘的小搭子，可以用微信扫一扫。手机上可以点开原图，在微信里长按识别。</p>
+        <div class="support-copy">
+          <h2 id="support-heading">微信赞赏</h2>
+          <p>谢谢你支持键鼠搭子的后续开发。</p>
+          <p class="scan-hint">用微信扫一扫，或点开大图后在微信内长按识别。</p>
         </div>
-        <a class="support-code" href="./wechat-appreciation.jpg" aria-label="查看微信赞赏码原图">
-          <img src="./wechat-appreciation.jpg" alt="星辰在线的微信赞赏码，中间是工具箱搭子" width="1152" height="1152" loading="lazy">
-          <span>查看赞赏码原图</span>
+        <a class="support-code" href="./appreciation-code.png" aria-label="放大微信赞赏码">
+          <img src="./appreciation-code.png" width="176" height="176" alt="键鼠搭子作者的微信赞赏码" loading="lazy">
         </a>
       </section>
+      <div class="fine-print">
+        <p>Windows 桌面版解压运行一次，默认自动更新。<a href="https://github.com/Gerson369/jianshudazi/blob/main/CHANGELOG.md">版本记录 ↗</a></p>
+        <p>键鼠搭子由 Gerson369 个人开发，免费使用。禁止收费转卖或修改后发布。</p>
+      </div>
     </footer>
   </main>
-  <script type="module" src="./page.js?rev=5a47eb96"></script>
+  <script type="module" src="./page.js?rev=db67da72"></script>
 </body>
 </html>

@@ -9,7 +9,7 @@
     preference = value === 'light' || value === 'dark' ? value : 'system';
     const dark = preference === 'dark' || (preference === 'system' && system.matches);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    meta.content = dark ? '#111b28' : '#f7f7f2';
+    meta.content = dark ? '#181818' : '#f7f6f2';
     if (picker) picker.value = preference;
   }
 

@@ -4,6 +4,17 @@ import { refreshDownloadCount } from './downloads.js?rev=20211c1e';
 
 if (!document.documentElement.classList.contains('embedded')) {
   refreshDownloadCount(document.querySelector('#download-count'));
+  const shareButton = document.getElementById('copy-site-link');
+  const siteUrl = document.querySelector('link[rel="canonical"]').href;
+  shareButton.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(siteUrl);
+      shareButton.textContent = '链接已复制';
+    } catch {
+      shareButton.textContent = '复制体验页链接';
+      window.prompt('复制下方链接，发给朋友', siteUrl);
+    }
+  });
 }
 
 const canvas = document.querySelector('#play');

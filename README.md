@@ -4,11 +4,11 @@
 
 [![工具箱搭子、全尺寸键盘和右侧鼠标，点击在线试玩](docs/poster.webp)](https://gerson369.github.io/jianshudazi/)
 
-**[打开在线体验](https://gerson369.github.io/jianshudazi/)** · [保存网站二维码](https://gerson369.github.io/jianshudazi/site-qr.png)
+**[打开在线体验](https://gerson369.github.io/jianshudazi/)**
 
 **[下载 v1.2.10 · Windows x64](https://github.com/Gerson369/jianshudazi/releases/download/v1.2.10/JianShuDaZi-v1.2.10-windows-x64.zip)** · [查看全部版本更新](CHANGELOG.md)
 
-**形象**　工具箱是正式形象。赤狐和奶油熊属于预览形象，外观和动作仍在调整。
+**形象**　工具箱是正式形象。赤狐和奶油熊归在「半成品」，外观和动作仍在打磨。
 
 ## 开始使用
 
@@ -19,6 +19,12 @@
 ![键鼠搭子实装演示：键盘输入、鼠标左右键、滚轮上下拨动和待机动作](assets/demo.gif)
 
 首次运行后，键鼠搭子默认随 Windows 登录启动。右键托盘图标进入「桌宠设置」，取消勾选「开机自动启动」并保存，即可改为手动打开。
+
+## 直播与隐私
+
+直播时，可以把桌宠拖到画面一角，让观众看见你敲了哪个键、什么时候拨了滚轮。需要临时收起时，右键托盘图标就能暂停联动或隐藏桌宠。
+
+桌宠在本机把键位和鼠标动作映射到动画，断网也能用。它不会读取聊天框或文档里的文字，也不会保存或上传输入记录。自动更新会连接 GitHub，可在桌宠设置里关闭。
 
 ## 软件更新
 
