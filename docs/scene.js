@@ -163,20 +163,21 @@ export function mountScene(canvas,{onStatus=()=>{},seed}={}){
   }
   function moveMouse(e){
     const now=performance.now();
-    const r=canvas.getBoundingClientRect();
-    pointer.x=870+60*clamp((e.clientX-r.left)/Math.max(1,r.width),0,1);
-    pointer.y=402+46*clamp((e.clientY-r.top)/Math.max(1,r.height),0,1);
+    pointer.x=870+60*clamp(e.clientX/Math.max(1,window.innerWidth),0,1);
+    pointer.y=402+46*clamp(e.clientY/Math.max(1,window.innerHeight),0,1);
     lastMouse=now;wake(now);boxInput('tracking',now);
     if(!strikes.size && !buttons.size && !sampleWheel(roll,now).active)report('鼠标移动');
   }
-  function pressMouse(button,now){
+  function pressMouse(button,source,now){
+    const current=buttons.get(button);
+    if(current?.held){current.sources.add(source);return;}
     wake(now);
-    buttons.set(button,{button,since:now,end:Infinity,held:true,order:++sequence});
+    buttons.set(button,{button,since:now,end:Infinity,held:true,sources:new Set([source]),order:++sequence});
     lastMouse=now;boxInput('clicking',now);report(['鼠标左键','鼠标中键','鼠标右键'][button]);
   }
-  function releaseMouse(button,now){
+  function releaseMouse(button,source,now){
     const stroke=buttons.get(button);
-    if (!stroke?.held) return;
+    if (!stroke?.sources.delete(source) || stroke.sources.size) return;
     lastActivity = now;
     stroke.held = false;
     stroke.end = Math.max(now, stroke.since + 95);
@@ -200,41 +201,60 @@ export function mountScene(canvas,{onStatus=()=>{},seed}={}){
     press(e.code,'keyboard',performance.now());
   });
   listen(window,'keyup',e=>release(e.code,'keyboard',performance.now()));
+  // Chording sends pointermove for intermediate presses/releases, not another pointerdown.
+  const buttonMasks=[1,4,2];
+  function syncMouseButtons(source,mask,now){
+    buttonMasks.forEach((bit,button)=>{
+      if(mask & bit)pressMouse(button,source,now);
+      else releaseMouse(button,source,now);
+    });
+  }
+
+  const observe={capture:true,passive:true};
   listen(window,'pointermove',e=>{
-    if(isEditor(e.target)||e.pointerType==='touch' && (!touches.has(e.pointerId)||touches.get(e.pointerId)!=='mouse'))return;
-    moveMouse(e);
-  },{passive:true});
-  listen(canvas,'pointerdown',e=>{
+    if(e.pointerType==='mouse'){
+      moveMouse(e);
+      syncMouseButtons(e.pointerId,e.buttons,performance.now());
+    }else if(touches.get(e.pointerId)==='mouse')moveMouse(e);
+  },observe);
+  listen(window,'pointerdown',e=>{
     if(e.button<0||e.button>2)return;
-    const now=performance.now(),point=stagePoint(e);
-    canvas.focus({preventScroll:true});
-    if(e.pointerType!=='mouse'){
-      const key=hitKey(point.x,point.y);
-      if(key){touches.set(e.pointerId,key.code);press(key.code,e.pointerId,now);}
-      else{touches.set(e.pointerId,'mouse');moveMouse(e);pressMouse(0,now);}
-      canvas.setPointerCapture(e.pointerId);
-    }else{moveMouse(e);pressMouse(e.button,now);}
-  });
+    const now=performance.now(),onCanvas=e.target===canvas;
+    if(onCanvas)canvas.focus({preventScroll:true});
+    if(e.pointerType==='mouse'){
+      moveMouse(e);syncMouseButtons(e.pointerId,e.buttons,now);
+      return;
+    }
+    const pos=onCanvas && stagePoint(e);
+    const key=pos && hitKey(pos.x,pos.y);
+    if(key){touches.set(e.pointerId,key.code);press(key.code,e.pointerId,now);}
+    else{touches.set(e.pointerId,'mouse');moveMouse(e);pressMouse(0,e.pointerId,now);}
+    if(onCanvas)canvas.setPointerCapture(e.pointerId);
+  },observe);
   function endPointer(e){
     const source=touches.get(e.pointerId),now=performance.now();
-    if(source && source!=='mouse')release(source,e.pointerId,now);
-    else if(source==='mouse' || e.pointerType==='mouse')releaseMouse(source==='mouse'?0:e.button,now);
+    if(source==='mouse')releaseMouse(0,e.pointerId,now);
+    else if(source)release(source,e.pointerId,now);
+    else if(e.pointerType==='mouse')syncMouseButtons(e.pointerId,e.type==='pointercancel'?0:e.buttons,now);
     touches.delete(e.pointerId);
   }
-  listen(window,'pointerup',endPointer);
-  listen(window,'pointercancel',()=>reset(true));
+  listen(window,'pointerup',endPointer,observe);
+  listen(window,'pointercancel',endPointer,observe);
+  listen(canvas,'lostpointercapture',e=>{if(touches.has(e.pointerId))endPointer(e);});
   listen(canvas,'contextmenu',e=>e.preventDefault());
   listen(canvas,'auxclick',e=>{if(e.button===1)e.preventDefault();});
   listen(canvas,'mousedown',e=>{if(e.button===1)e.preventDefault();});
-  listen(canvas,'wheel',e=>{
-    if(e.ctrlKey||e.metaKey||(!e.deltaY&&!e.deltaX))return;
-    e.preventDefault();
+  const isWheelInput=e=>!e.ctrlKey && !e.metaKey && !!(e.deltaY||e.deltaX);
+  // Only the interactive canvas consumes scrolling; the rest of the document stays native.
+  listen(canvas,'wheel',e=>{if(isWheelInput(e))e.preventDefault();},{passive:false});
+  listen(window,'wheel',e=>{
+    if(!isWheelInput(e))return;
     const now=performance.now(),horizontal=Math.abs(e.deltaX)>Math.abs(e.deltaY);
     // DOM deltaY is positive toward the bottom, the painted wheel's positive turn is up.
     const sign=Math.sign(horizontal?e.deltaX:-e.deltaY);
     roll=startWheel(roll,sign,horizontal,now);
     lastMouse=now;wake(now);boxInput('scrolling',now,sign);report(horizontal?(sign>0?'滚轮向右':'滚轮向左'):(sign>0?'滚轮向上':'滚轮向下'));
-  },{passive:false});
+  },observe);
   listen(window,'blur',()=>reset(true));
   function animate(now){
     raf=0;

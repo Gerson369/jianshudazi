@@ -1,4 +1,4 @@
-import { mountScene } from './scene.js?rev=78826b8e';
+import { mountScene } from './scene.js?rev=b8d70905';
 
 import { refreshDownloadCount } from './downloads.js?rev=20211c1e';
 
