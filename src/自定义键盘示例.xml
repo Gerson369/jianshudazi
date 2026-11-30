@@ -1,0 +1,10 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- 一个单位是一枚普通键帽。x、y 从左上角起算，w、h 默认为 1。
+     scan 为 Windows Set 1 十六进制扫描码；E0 扩展键加 100，例如右 Ctrl 为 11d。
+     固件内部的 Fn 等键可设 scan="0"。改名后可同时导入不同版本。 -->
+<layout name="我的方向键">
+  <key x="1" y="0" scan="148" label="↑"/>
+  <key x="0" y="1" scan="14b" label="←"/>
+  <key x="1" y="1" scan="150" label="↓"/>
+  <key x="2" y="1" scan="14d" label="→"/>
+</layout>

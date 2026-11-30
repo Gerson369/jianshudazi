@@ -6,7 +6,7 @@
 
 **[打开在线体验](https://gerson369.github.io/jianshudazi/)** · [保存网站二维码](https://gerson369.github.io/jianshudazi/site-qr.png)
 
-**[下载 v1.2.9 · Windows x64](https://github.com/Gerson369/jianshudazi/releases/download/v1.2.9/JianShuDaZi-v1.2.9-windows-x64.zip)** · [查看全部版本更新](CHANGELOG.md)
+**[下载 v1.2.10 · Windows x64](https://github.com/Gerson369/jianshudazi/releases/download/v1.2.10/JianShuDaZi-v1.2.10-windows-x64.zip)** · [查看全部版本更新](CHANGELOG.md)
 
 ## 开始使用
 
@@ -15,6 +15,10 @@
 3. 试着慢慢滚一格鼠标滚轮。上滚时指尖从滚轮下沿往上拨，下滚时从上沿往下拨。停下来时，指尖会抬离滚轮。
 
 首次运行后，键鼠搭子默认随 Windows 登录启动。右键托盘图标进入「桌宠设置」，取消勾选「开机自动启动」并保存，即可改为手动打开。
+
+## 软件更新
+
+从 v1.2.10 起，桌宠默认会检查正式版，下载并校验新版本后在原位置更新、重开。右键托盘图标可以「检查更新」；在「桌宠设置」里可以关闭自动更新。使用 v1.2.10 或更早版本的用户，请先从托盘退出，再用本页的免安装包替换原程序一次。
 
 ## 版本记录
 
@@ -27,3 +31,19 @@
 ```html
 <iframe src="https://gerson369.github.io/jianshudazi/?embed=1" title="键鼠搭子互动体验" width="100%" height="560" style="border:0" loading="lazy" allowfullscreen></iframe>
 ```
+
+## 从源码构建
+
+在 64 位 Windows 上启用 .NET Framework 4.8，打开 Windows PowerShell 并进入仓库根目录，运行 `.\build.ps1`。编译完成后，可直接打开 `发布\键鼠搭子.exe`。构建使用系统的 C# 编译器，键盘模板和形象资源已包含在源码中。
+
+要运行桌宠自检，在同一个 PowerShell 窗口执行以下命令。自检会绘制三个形象，检查实体按键映射、触键动画、鼠标反馈和设置，并在临时目录写入测试结果。
+
+```powershell
+$checkDir = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("键鼠搭子自检-" + [guid]::NewGuid().ToString("N")))
+$frame = Join-Path $checkDir.FullName 'frame.png'
+$run = Start-Process -FilePath '.\发布\键鼠搭子.exe' -ArgumentList @('--check', ('"' + $frame + '"')) -Wait -PassThru
+if ($run.ExitCode -ne 0) { throw "自检失败，退出码 $($run.ExitCode)" }
+```
+
+桌宠代码在 [src](src)，互动网站在 [docs](docs)。[键盘模板来源](src/布局来源.md)和[自定义模板示例](src/自定义键盘示例.xml)随源码提供。
+在 Windows PowerShell 中运行 `.\tests\update.test.ps1` 可验证自动更新与失败恢复。在仓库根目录运行 `node --test tests/*.test.mjs` 可验证网页触键、动作和下载计数。

@@ -1,3 +1,4 @@
+import {updatePoint, modifierKey, contactHoldMs, typingTarget, advanceTip} from './key-contact.js?rev=549a3e2f';
 import {createBoxBehavior} from './box-behavior.js?rev=9ad967cd';
 import {keys,center,hitKey,keyboardPlate,drawKey} from './keyboard.js';
 import {loadArt,drawPet,drawPaws} from './pet-art.js?rev=500c472b';
@@ -7,17 +8,6 @@ const ease=v=>{const t=clamp(v,0,1);return t*t*(3-2*t);};
 const lerp=(a,b,t)=>a+(b-a)*t;
 const STAGE_TOP_MARGIN = 10; // Reserve space for the raised handle in the shared input and drawing transform.
 const buttonPoints=[[92,67],[89,30],[135,55]];
-const updatePoint=(p,q,k)=>({x:lerp(p.x,q.x,k),y:lerp(p.y,q.y,k)});
-function followHand(hand, target, restingBlend, elapsed, pressingKey) {
-  if (!pressingKey || restingBlend === 1) return updatePoint(hand, target, restingBlend);
-  const distance = Math.hypot(target.x - hand.x, target.y - hand.y);
-  if (distance === 0) return target;
-  // Ease to an exact stop. Crossing a 750-unit keyboard takes 90 ms, within a quick tap's highlight.
-  const travelTime = 90 * Math.cbrt(distance / 750);
-  const remaining = Math.max(0, 1 - elapsed / travelTime);
-  return updatePoint(hand, target, 1 - remaining ** 3);
-}
-
 const wheelClip=new Path2D('M69 19 Q73 14 78 14 C91 10 102 23 109 37 Q114 45 104 46 L97 47 Q93 47 89 41 Q79 28 69 22 Z');
 const isEditor=target=>target instanceof Element && (target.isContentEditable || !!target.closest('input,textarea,select,[role="textbox"]'));
 const isControl=target=>target instanceof Element && !!target.closest('button,a,summary,[role="button"]');
@@ -145,20 +135,19 @@ export function mountScene(canvas,{onStatus=()=>{},seed}={}){
     const cap=keys.get(code);
     if(!cap)return;
     const former=strikes.get(code);
-    if(former?.sources.size && !former.sources.has(source)){former.sources.add(source);return;}
+    if(former?.sources.size){former.sources.add(source);return;}
     const pos=center(cap);
     let side=pos.x<325?'left':'right';
-    if(former?.sources.has(source))side=former.side;
-    else if(now-lastTap<245 && lastSide===side && !Array.from(strikes.values()).some(s=>s.side!==side && s.sources.size))side=side==='left'?'right':'left';
+    if(now-lastTap<245 && lastSide===side && !Array.from(strikes.values()).some(s=>s.side!==side && s.sources.size))side=side==='left'?'right':'left';
     wake(now);
-    strikes.set(code,{cap,pos,side,sources:new Set([source]),order:++sequence,end:Infinity});
+    strikes.set(code,{cap,pos,side,sources:new Set([source]),order:++sequence,began:now,contactAt:null,end:Infinity});
     lastSide=side;lastTap=now;keyUntil=now+400;boxInput('typing',now);report('键盘输入');
   }
   function release(code,source,now){
     const item=strikes.get(code);
     if(!item || !item.sources.delete(source))return;
     lastActivity = now;
-    if(!item.sources.size)item.end=now+105;
+    if(!item.sources.size && item.contactAt!==null)item.end=Math.max(now,item.contactAt+contactHoldMs);
     keyUntil=now+400;boxInput(null,now);
   }
   function resize(){
@@ -205,7 +194,7 @@ export function mountScene(canvas,{onStatus=()=>{},seed}={}){
   listen(window,'keydown',e=>{
     if(isEditor(e.target)||e.isComposing||!keys.has(e.code))return;
     if(isControl(e.target) && ['Enter','Space','Tab'].includes(e.code))return;
-    const modifier=/^(Control|Alt|Meta|Shift)(Left|Right)$/.test(e.code);
+    const modifier=modifierKey(e.code);
     if((e.metaKey||e.ctrlKey||e.altKey) && !modifier && document.activeElement!==canvas)return;
     if(document.activeElement===canvas && !e.metaKey && !e.ctrlKey && !e.altKey && ['Space','Home','End','PageUp','PageDown','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
     press(e.code,'keyboard',performance.now());
@@ -254,7 +243,15 @@ export function mountScene(canvas,{onStatus=()=>{},seed}={}){
     const idle=now-lastActivity;
     for(const [code,s] of strikes)if(now>s.end)strikes.delete(code);
     for(const [b,s] of buttons)if(now>s.end+100)buttons.delete(b);
-    const notes=Array.from(strikes.values()).sort((a,b)=>b.order-a.order);
+    const ordered=Array.from(strikes.values()).sort((a,b)=>b.order-a.order);
+    // Keep a lone short tap across a stalled frame. Coalesce old, released inputs in a burst.
+    const notes=ordered.filter((note,index)=>{
+      if(index && !note.sources.size && note.contactAt===null && now-note.began>145){
+        strikes.delete(note.cap.code);
+        return false;
+      }
+      return true;
+    });
     const held=notes.filter(s=>s.sources.size);
     const clicks=Array.from(buttons.values()).sort((a,b)=>Number(b.held)-Number(a.held)||b.order-a.order);
     const wheel=sampleWheel(roll,now);
@@ -264,14 +261,14 @@ export function mountScene(canvas,{onStatus=()=>{},seed}={}){
     const mouse=mousePose(smoothPointer,clicks[0],wheel,now,reduced.matches);
     const box=skin==='box';
     const oneTypingHand = box || mouseActive;
-    const leftNote = oneTypingHand ? notes[0] : notes.find(note => note.side === 'left');
-    const rightNote = oneTypingHand ? null : notes.find(note => note.side === 'right');
-    const leftGoal = leftNote?.pos ?? (box ? {x:240,y:316} : center(keys.get('KeyF')));
-    const rightGoal = rightNote?.pos ?? (oneTypingHand ? mouse.target : center(keys.get('KeyJ')));
-    left = followHand(left, leftGoal, k, dt, leftNote);
+    const leftNote = typingTarget(oneTypingHand ? notes : notes.filter(note => note.side === 'left'));
+    const rightNote = oneTypingHand ? null : typingTarget(notes.filter(note => note.side === 'right'));
+    const leftRest = box ? {x:240,y:316} : center(keys.get('KeyF'));
+    const rightRest = oneTypingHand ? mouse.target : center(keys.get('KeyJ'));
+    left = advanceTip(left, leftNote, leftRest, k, dt, now);
     // The contacted fingertip and the small wheel must stay in phase.
     const rightBlend=reduced.matches||skinChanged?1:wheel.active&&mouseActive?1-Math.exp(-dt/14):k;
-    right = followHand(right, rightGoal, rightBlend, dt, rightNote);
+    right = advanceTip(right, rightNote, rightRest, rightBlend, dt, now);
     const keyboardLook=held[0]||notes[0];
     if(keyboardLook)lastKeyPoint=keyboardLook.pos;
     const goal=held.length||now<keyUntil ? lastKeyPoint : mouseActive && (lastMouse>=keyUntil||clicks.some(c=>c.held)) ? smoothPointer : null;
@@ -286,7 +283,7 @@ export function mountScene(canvas,{onStatus=()=>{},seed}={}){
     ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);
     ctx.setTransform(dpr*sx,0,0,dpr*sx,dpr*dx,dpr*dy);
     ctx.drawImage(plate,48,341,750,175);
-    for(const {cap} of notes)drawKey(ctx,cap,true);
+    for(const note of notes)if(note.contactAt!==null)drawKey(ctx,note.cap,true);
     drawPet(ctx,art,state);
     drawMouse(ctx,art.mouse,mouse,wheel,reduced.matches);
     drawPaws(ctx,art,state);
