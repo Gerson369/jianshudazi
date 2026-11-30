@@ -1,6 +1,6 @@
 import {updatePoint, modifierKey, contactHoldMs, typingTarget, advanceTip} from './key-contact.js?rev=549a3e2f';
 import {createBoxBehavior} from './box-behavior.js?rev=9ad967cd';
-import {readKeyboardTemplates,center,hitKey,keyboardPlate,drawKey} from './keyboard.js';
+import {readKeyboardTemplates,center,hitKey,keyboardPlate,drawKey} from './keyboard.js?rev=c1f470ce';
 import {loadArt,drawPet,drawPaws} from './pet-art.js?rev=59ac9b88';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));

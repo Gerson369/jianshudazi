@@ -395,18 +395,20 @@ namespace Gerson.InputPet {
             public void Advance(int milliseconds,int frame=17){
                 long end=Now+milliseconds;
                 while(Now<end){
-                    Now=Math.Min(end,Now+frame);Scene.Tick();
-                    Point left,right;Scene.VisibleFingertips(out left,out right);
-                    for(int i=0;i<watched.Length;i++){
-                        int id=watched[i];bool lit=Scene.Lit(id);
-                        if(lit && !lastLit[i]){
-                            Point key=Scene.KeyContactPoint(id);
-                            Expect(Math.Min((left-key).Length,(right-key).Length)<=2,
-                                skin+" key "+id+" lit before fingertip contact");
-                            Contacts.Add(id);
-                        }
-                        lastLit[i]=lit;
+                    Now=Math.Min(end,Now+frame);Scene.Tick();Observe();
+                }
+            }
+            public void Observe(){
+                Point left,right;Scene.VisibleFingertips(out left,out right);
+                for(int i=0;i<watched.Length;i++){
+                    int id=watched[i];bool lit=Scene.Lit(id);
+                    if(lit && !lastLit[i]){
+                        Point key=Scene.KeyContactPoint(id);
+                        Expect(Math.Min((left-key).Length,(right-key).Length)<=2,
+                            skin+" key "+id+" lit before fingertip contact");
+                        Contacts.Add(id);
                     }
+                    lastLit[i]=lit;
                 }
             }
         }
@@ -423,7 +425,12 @@ namespace Gerson.InputPet {
             Expect(probe.Contacts.Contains(space) && !scene.Lit(space),skin+" short space tap completes then releases");
 
             probe.Contacts.Clear();scene.Key(space,true);scene.Key(space,false);
-            probe.Advance(190,190);probe.Advance(350);
+            // Reduced motion lands during the input event; the animated reach lands at the next frame.
+            probe.Observe();
+            Expect(scene.Lit(space)!=SystemParameters.ClientAreaAnimation,skin+" tap starts in the correct motion state");
+            probe.Advance(190,190);
+            Expect(scene.Lit(space)==SystemParameters.ClientAreaAnimation,skin+" delayed frame reflects the actual contact time");
+            probe.Advance(350);
             Expect(probe.Contacts.Contains(space) && !scene.Lit(space),
                 skin+" delayed frame still presents a single completed tap");
 

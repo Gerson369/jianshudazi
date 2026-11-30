@@ -64,6 +64,28 @@ try {
   await until(pixel(196,501)+'==="241,160,82,255"');
   await input({kind:'key',code:'Space',down:false});
   await until(pixel(196,501)+'==="244,238,222,255"');
+  const setLayout = id => evaluate('keyBuddy.setKeyboardTemplate('+JSON.stringify(id)+')');
+  const orange = (x,y,w,h) => 'Array.from(play.getContext("2d").getImageData('+[x,y,w,h]+').data).some((r,i,d)=>!(i%4)&&r===241&&d[i+1]===160&&d[i+2]===82)';
+  const nativeDefault = await evaluate('play.dataset.keyboardTemplate');
+  for (const id of ['windows', 'macos', 'linux', 'windows-tkl', 'macos-tkl', 'linux-tkl']) {
+    assert.equal(await setLayout(id), true);
+    assert.equal(await evaluate('play.dataset.keyboardTemplate'), id);
+    const compact = id.endsWith('-tkl'), mac = id.startsWith('macos');
+    const offset = compact ? 70 : 0;
+    const commandX = (mac ? 138 : 97) + offset, optionX = (mac ? 97 : 138) + offset;
+    for (const [code, x, otherX] of [['MetaLeft',commandX,optionX], ['AltLeft',optionX,commandX]]) {
+      assert.equal(await input({kind:'key', code, down:true}), true);
+      await until(orange(x,492,29,18));
+      assert.equal(await evaluate(orange(otherX,492,29,18)), false);
+      await input({kind:'key', code, down:false});
+      await until('!'+orange(x,492,29,18));
+    }
+    assert.equal(await input({kind:'key',code:'Numpad3',down:true}), !compact);
+    await input({kind:'key',code:'Numpad3',down:false});
+  }
+  assert.equal(await setLayout('typo'), false);
+  assert.equal(await evaluate('play.dataset.keyboardTemplate'), 'linux-tkl');
+  await setLayout(nativeDefault);
   for(const code of ['KeyA','ShiftLeft','Numpad3','ArrowRight']){
     assert.equal(await input({kind:'key',code,down:true}),true);
     await input({kind:'key',code,down:false});
@@ -85,7 +107,7 @@ try {
   assert.equal(await input({kind:'reset'}),true);assert.equal(await status(),'待机');
   assert.equal(await input({kind:'key',code:'UnknownKey',down:true}),false);
   assert.deepEqual(errors,[]);assert.deepEqual(network,[]);
-  console.log('Offline file: stage painted, transparent corner, physical key contact/release, chords, wheel, three skins and reset passed.');
+  console.log('Offline file: stage painted, transparent corner, six template switches, modifier contact pixels, physical key contact/release, chords, wheel, three skins and reset passed.');
 } finally {
   proc.kill();await exited;
   await rm(profile,{recursive:true,force:true,maxRetries:4,retryDelay:150});
