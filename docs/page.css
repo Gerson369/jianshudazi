@@ -178,7 +178,6 @@ kbd { display: inline-block; padding: 0 5px; font: 600 .9em/1.45 ui-monospace, m
 .usage-columns article { padding: clamp(16px, 2.2vw, 30px); border: 1px solid var(--line); border-radius: 12px; }
 .usage-notes h3 { font-size: 18px; }
 .usage-notes .usage-tip { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; }
-.desk-footer .support { justify-self: start; }
 .support { display: flex; align-items: center; gap: clamp(15px, 1.6vw, 24px); padding: clamp(16px, 1.8vw, 26px); border-radius: 14px; background: var(--guide-face); border: 1px solid var(--guide-edge); }
 .support h2 { font-size: clamp(18px, 1.5vw, 22px); line-height: 1.35; font-weight: 690; }
 .support p { font-size: 14px; }
@@ -208,7 +207,6 @@ kbd { display: inline-block; padding: 0 5px; font: 600 .9em/1.45 ui-monospace, m
   .skin-note { font-size: 13px; }
   .usage-columns { grid-template-columns: 1fr; gap: 18px; }
   .details h2, .usage-notes h2 { margin-bottom: 16px; }
-  .desk-footer .support { justify-self: stretch; }
   .fine-print { display: grid; gap: 4px; }
   .viewer { border-radius: 12px; } .stage-head { padding: 8px 10px 0; }
   canvas { width: 100%; } #guide { padding: 8px 10px; font-size: 12px; }
