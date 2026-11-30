@@ -398,7 +398,10 @@ namespace Gerson.InputPet {
                     Now=Math.Min(end,Now+frame);Scene.Tick();Observe();
                 }
             }
-            public void Observe(){
+            public void Key(int code,bool pressed){
+                Scene.Key(code,pressed);Observe();
+            }
+            void Observe(){
                 Point left,right;Scene.VisibleFingertips(out left,out right);
                 for(int i=0;i<watched.Length;i++){
                     int id=watched[i];bool lit=Scene.Lit(id);
@@ -416,17 +419,16 @@ namespace Gerson.InputPet {
             const int space=0x39,escape=0x01,backspace=0x0e,pause=0x245,control=0x1d;
             var probe=new KeyboardProbe(skin,space,escape,backspace,pause,control);
             var scene=probe.Scene;
-            scene.Key(space,true);
+            probe.Key(space,true);
             Expect(scene.IsPressed(space) && (!SystemParameters.ClientAreaAnimation || !scene.Lit(space)),
                 skin+" space waits for the animated hand");
-            probe.Advance(4);scene.Key(space,false);
+            probe.Advance(4);probe.Key(space,false);
             Expect(!scene.IsPressed(space),skin+" short tap releases physical state");
             probe.Advance(500);
             Expect(probe.Contacts.Contains(space) && !scene.Lit(space),skin+" short space tap completes then releases");
 
-            probe.Contacts.Clear();scene.Key(space,true);scene.Key(space,false);
+            probe.Contacts.Clear();probe.Key(space,true);probe.Key(space,false);
             // Reduced motion lands during the input event; the animated reach lands at the next frame.
-            probe.Observe();
             Expect(scene.Lit(space)!=SystemParameters.ClientAreaAnimation,skin+" tap starts in the correct motion state");
             probe.Advance(190,190);
             Expect(scene.Lit(space)==SystemParameters.ClientAreaAnimation,skin+" delayed frame reflects the actual contact time");
@@ -434,42 +436,43 @@ namespace Gerson.InputPet {
             Expect(probe.Contacts.Contains(space) && !scene.Lit(space),
                 skin+" delayed frame still presents a single completed tap");
 
-            scene.Key(backspace,true);probe.Advance(400,30);
+            probe.Key(backspace,true);probe.Advance(400,30);
             Expect(probe.Contacts.Contains(backspace) && scene.Lit(backspace),skin+" held key completes contact");
             for(int i=0;i<4;i++){
-                scene.Key(backspace,true);probe.Advance(60,30);
+                probe.Key(backspace,true);probe.Advance(60,30);
                 Expect(scene.IsPressed(backspace) && scene.Lit(backspace),skin+" auto-repeat keeps a held key down");
             }
-            scene.Key(backspace,false);probe.Advance(500);
+            probe.Key(backspace,false);probe.Advance(500);
             Expect(!scene.Lit(backspace),skin+" held key clears after release");
 
             scene.MouseAt(.2,.4);scene.MouseAt(.8,.5);scene.Buttons(4);scene.ScrollWheel(120,false);
             probe.Contacts.Clear();
             foreach(int id in new[]{escape,backspace,escape,space}){
-                scene.Key(id,true);probe.Advance(12);scene.Key(id,false);probe.Advance(5);
+                probe.Key(id,true);probe.Advance(12);probe.Key(id,false);probe.Advance(5);
             }
             probe.Advance(650,30);
             Point left,right;scene.VisibleFingertips(out left,out right);
             Expect(probe.Contacts.Contains(space) && scene.ButtonLit(1) && right.X>scene.BoardBounds.Right,
                 skin+" latest key lands while right hand uses mouse");
-            probe.Contacts.Clear();scene.Key(control,true);scene.Key(space,true);
+            probe.Contacts.Clear();probe.Key(control,true);probe.Key(space,true);
             Expect(scene.IsPressed(control) && scene.IsPressed(space),skin+" physical modifier and space coexist");
-            probe.Advance(12);scene.Key(space,false);probe.Advance(350);
+            probe.Advance(12);probe.Key(space,false);probe.Advance(350);
             Expect(probe.Contacts.Contains(space) && scene.IsPressed(control) && !scene.Lit(space),
                 skin+" chord action lands while modifier and mouse remain held");
-            scene.Key(control,false);scene.Buttons(8);scene.Reset();probe.Advance(50);
-            scene.Key(pause,true);probe.Advance(600);
+            probe.Key(control,false);scene.Buttons(8);scene.Reset();probe.Advance(50);
+            probe.Key(pause,true);probe.Advance(600);
             Expect(probe.Contacts.Contains(pause) && !scene.IsPressed(pause) && !scene.Lit(pause),
                 skin+" pause without break completes once");
 
-            scene.Key(space,true);probe.Advance(3);scene.Reset();probe.Contacts.Clear();probe.Advance(450);
+            probe.Key(space,true);probe.Advance(3);scene.Reset();probe.Contacts.Clear();probe.Advance(450);
             Expect(!scene.IsPressed(space) && !scene.Lit(space) && probe.Contacts.Count==0,
                 skin+" reset discards in-flight keystrokes");
 
-            scene.Key(space,true);scene.Key(space,false);
-            scene.Key(0x47,true); // Numpad 7 is absent from the compact template.
+            probe.Key(space,true);probe.Key(space,false);
+            probe.Key(0x47,true); // Numpad 7 is absent from the compact template.
+            probe.Contacts.Clear();
             scene.Configure(new Preferences{Character=skin,Layout="60 ANSI"});
-            scene.Key(0x47,false);probe.Advance(400);
+            probe.Key(0x47,false);probe.Advance(400);
             Expect(!scene.IsPressed(0x47) && !scene.Lit(0x47) && probe.Contacts.Count==0,
                 skin+" reconfiguration discards released taps and accepts missing-key breaks");
         }
@@ -501,9 +504,9 @@ namespace Gerson.InputPet {
             probe.Advance(300);scene.HandTargets(probe.Now,out l,out r);
             Expect(l.X<homeL.X && r==homeR,"stationary mouse frees its hand");
             scene.Key(0x1e,false);scene.Reset();
-            scene.Key(0x1e,true);scene.Key(0x1e,false);probe.Advance(70);scene.Key(0x1f,true);probe.Advance(20);
+            scene.Key(0x1e,true);scene.Key(0x1e,false);probe.Advance(40);scene.Key(0x1f,true);probe.Advance(20);
             scene.HandTargets(probe.Now,out l,out r);
-            Expect(l!=homeL && r!=homeR,"both hands participate in a quick same-side run");
+            Expect(l==scene.KeyContactPoint(0x1e) && r==scene.KeyContactPoint(0x1f),"each hand has its own target during overlapping A and S taps");
             scene.Reset();scene.HandTargets(probe.Now,out l,out r);
             Expect(l==homeL && r==homeR,"reset returns both hands");
             var reach=new Vector(-112,108);
