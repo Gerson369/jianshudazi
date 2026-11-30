@@ -158,16 +158,18 @@ kbd { display: inline-block; padding: 0 5px; font: 600 .9em/1.45 ui-monospace, m
 .share-link { display: inline-block; padding: 4px 0; margin-top: 9px; border: 0; background: transparent; color: var(--accent); text-decoration: underline; text-underline-offset: .23em; font-size: 14px; }
 .details { margin-block: clamp(36px, 5vw, 64px); padding-top: clamp(24px, 3vw, 38px); border-top: 1px solid var(--line); }
 .details h2, .usage-notes h2 { margin-bottom: 21px; font-size: clamp(23px, 2.4vw, 32px); font-weight: 690; line-height: 1.25; letter-spacing: -.025em; }
-.features { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(14px, 1.8vw, 26px); }
+.features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(26px, 3vw, 44px) clamp(16px, 2vw, 28px); }
 .features figure { margin: 0; }
 .features img { display: block; width: 100%; height: auto; border-radius: 10px; background: var(--mat); }
 .features figcaption { padding: 14px 2px 0; }
 .features h3, .usage-notes h3 { margin: 0; color: var(--ink); font-size: 18px; font-weight: 670; line-height: 1.45; }
 .features p, .usage-notes p, .support p { margin-top: 6px; font-size: 15px; color: var(--muted); line-height: 1.75; }
-.desk-footer { display: grid; grid-template-columns: minmax(0, 2fr) minmax(310px, 1fr); align-items: center; gap: clamp(24px, 3.5vw, 56px); padding-block: clamp(24px, 3vw, 40px); border-top: 1px solid var(--line); }
-.usage-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(20px, 2.4vw, 36px); }
-.usage-notes h3 { font-size: 17px; }
-.usage-notes p + p { margin-top: 8px; }
+.desk-footer { display: grid; gap: clamp(24px, 3vw, 40px); padding-block: clamp(24px, 3vw, 40px); border-top: 1px solid var(--line); }
+.usage-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(14px, 2vw, 28px); }
+.usage-columns article { padding: clamp(16px, 2.2vw, 30px); border: 1px solid var(--line); border-radius: 12px; }
+.usage-notes h3 { font-size: 18px; }
+.usage-notes .usage-tip { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; }
+.desk-footer .support { justify-self: start; }
 .support { display: flex; align-items: center; gap: clamp(15px, 1.6vw, 24px); padding: clamp(16px, 1.8vw, 26px); border-radius: 14px; background: var(--guide-face); border: 1px solid var(--guide-edge); }
 .support h2 { font-size: clamp(18px, 1.5vw, 22px); line-height: 1.35; font-weight: 690; }
 .support p { font-size: 14px; }
@@ -178,8 +180,6 @@ kbd { display: inline-block; padding: 0 5px; font: 600 .9em/1.45 ui-monospace, m
 .fine-print a { margin-inline-start: .45em; color: var(--accent); text-decoration: underline; white-space: nowrap; font-size: inherit; }
 @media (max-width: 960px) {
   .features { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 20px; }
-  .desk-footer { grid-template-columns: 1fr; }
-  .support { justify-self: start; }
 }
 @media (max-width: 860px) {
   .shell { width: calc(100% - 36px); }
@@ -199,7 +199,7 @@ kbd { display: inline-block; padding: 0 5px; font: 600 .9em/1.45 ui-monospace, m
   .skin-note { font-size: 13px; }
   .usage-columns { grid-template-columns: 1fr; gap: 18px; }
   .details h2, .usage-notes h2 { margin-bottom: 16px; }
-  .support { justify-self: stretch; }
+  .desk-footer .support { justify-self: stretch; }
   .fine-print { display: grid; gap: 4px; }
   .viewer { border-radius: 12px; } .stage-head { padding: 8px 10px 0; }
   canvas { width: 100%; } #guide { padding: 8px 10px; font-size: 12px; }
@@ -208,7 +208,7 @@ kbd { display: inline-block; padding: 0 5px; font: 600 .9em/1.45 ui-monospace, m
 @media (max-width: 460px) {
   .mast-inner { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding-block: 8px; }
   .features { grid-template-columns: 1fr; gap: 0; }
-  .features figure { display: grid; grid-template-columns: 34% 1fr; align-items: center; gap: 14px; padding-block: 13px; border-bottom: 1px solid var(--line); }
+  .features figure { display: grid; grid-template-columns: 38% minmax(0, 1fr); align-items: center; gap: 12px; padding-block: 14px; border-bottom: 1px solid var(--line); }
   .features figure:first-child { padding-top: 0; }
   .features figure:last-child { padding-bottom: 0; border-bottom: 0; }
   .features figcaption { padding: 0; }
