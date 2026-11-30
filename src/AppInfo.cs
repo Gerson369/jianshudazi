@@ -11,7 +11,7 @@ using Gerson.InputPet;
 namespace Gerson.InputPet {
     internal static class AppInfo {
         public const string Name="键鼠搭子";
-        public const string Version="1.2.10";
+        public const string Version="1.2.11";
         public const string DisplayName=Name+" v"+Version;
     }
 }

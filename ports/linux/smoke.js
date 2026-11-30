@@ -31,7 +31,12 @@
       if (event.kind === 'wheel') flags.add(event.dy < 0 ? 'up' : 'down');
       return result;
     };
-    window.webkit.messageHandlers.native.postMessage('keybuddy-smoke-ready');
+    const reportKeyboard = () => window.webkit.messageHandlers.native.postMessage(
+      'keybuddy-smoke-layout-' + canvas.dataset.keyboardTemplate);
+    reportKeyboard();
+    new MutationObserver(reportKeyboard).observe(canvas, {
+      attributes: true, attributeFilter: ['data-keyboard-template']
+    });
     const check = () => {
       if (flags.has('press') && orangePixels() > baseline + 12) flags.add('paint');
       if (flags.size === 8) window.webkit.messageHandlers.native.postMessage('keybuddy-smoke-passed');

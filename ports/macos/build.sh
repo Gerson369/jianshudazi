@@ -3,7 +3,7 @@ set -euo pipefail
 
 base="$(cd "$(dirname "$0")" && pwd)"
 destination="${1:-$base/out}"
-version="${KEYBUDDY_VERSION:-1.0.0}"
+version="${KEYBUDDY_VERSION:-1.2.11}"
 if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     echo 'KEYBUDDY_VERSION must be a three-part numeric version' >&2
     exit 2

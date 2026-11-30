@@ -3,7 +3,14 @@ import WebKit
 import CoreGraphics
 
 final class Handle: NSView {
-    override func mouseDown(with event:NSEvent) { window?.performDrag(with:event) }
+    override func mouseDown(with event:NSEvent) {
+        if event.modifierFlags.contains(.control) { rightMouseDown(with:event) }
+        else { window?.performDrag(with:event) }
+    }
+
+    override func rightMouseDown(with event:NSEvent) {
+        if let menu = menu { NSMenu.popUpContextMenu(menu, with:event, for:self) }
+    }
 }
 
 final class Companion: NSObject, NSApplicationDelegate, WKNavigationDelegate {
@@ -13,6 +20,17 @@ final class Companion: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     private var status: NSStatusItem!
     private var menu = NSMenu()
     private var visible = true, paused = false, ready = false
+    private let keyboardFamilies = [("macos", "macOS"), ("windows", "Windows"), ("linux", "Linux")]
+    private let keyboardSizes = [("", "全尺寸"), ("-tkl", "无数字区")]
+    private let checkDomain = "com.guoxinseed.JianShuDaZi.self-check." + UUID().uuidString
+    private lazy var preferences = checking ? UserDefaults(suiteName:checkDomain)! : UserDefaults.standard
+    private var keyboardTemplate: String {
+        let saved = preferences.string(forKey:"keyboardTemplate")
+        for (family, _) in keyboardFamilies {
+            for (suffix, _) in keyboardSizes where saved == family + suffix { return family + suffix }
+        }
+        return "macos"
+    }
     private var skin = UserDefaults.standard.string(forKey:"skin") ?? "box"
     private lazy var input = InputMonitor { [weak self] packet in self?.send(packet) }
     private var stageURL: URL!
@@ -35,12 +53,13 @@ final class Companion: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         web.setValue(false,forKey:"drawsBackground")
         web.navigationDelegate=self; web.autoresizingMask=[.width,.height];root.addSubview(web)
         let drag=Handle(frame:root.bounds);drag.autoresizingMask=[.width,.height];root.addSubview(drag)
+        drag.menu = menu
         panel.contentView=root
+        if !["box","fox","bear"].contains(skin) { skin="box" }
+        rebuildMenu()
         if !checking {
             status=NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
             status.button?.title="⌨︎"; status.button?.toolTip="键鼠搭子";status.menu=menu
-            if !["box","fox","bear"].contains(skin) { skin="box" }
-            rebuildMenu()
             NSWorkspace.shared.notificationCenter.addObserver(self,selector:#selector(resumeInput),
                 name:NSWorkspace.didWakeNotification,object:nil)
             NSWorkspace.shared.notificationCenter.addObserver(self,selector:#selector(resumeInput),
@@ -75,22 +94,9 @@ final class Companion: NSObject, NSApplicationDelegate, WKNavigationDelegate {
                 DispatchQueue.main.asyncAfter(deadline:.now()+0.1){ self.checkReady() };return
             }
             self.ready=true;self.send(["kind":"skin","skin":self.skin])
+            self.applyKeyboardTemplate()
             if self.checking {
-                guard physicalKeys[49]=="Space", physicalKeys[123]=="ArrowLeft",
-                      physicalKeys[82]=="Numpad0",physicalKeys[62]=="ControlRight" else { self.fail("物理键位表无效");return }
-                self.web.evaluateJavaScript("""
-                  const stage = document.querySelector('canvas');
-                  const accepted = window.buddyInput({kind:'key',code:'Space',down:true});
-                  const button = window.buddyInput({kind:'pointer',x:0.5,y:0.4,buttons:1});
-                  const wheel = window.buddyInput({kind:'wheel',dx:0,dy:3});
-                  const direction = stage.dataset.status;
-                  const reset = window.buddyInput({kind:'reset'});
-                  accepted && button && wheel && reset && direction==='滚轮向下' && stage.dataset.status==='待机'
-                  """) { success,error in
-                    if error != nil || (success as? Bool) != true { self.fail(error?.localizedDescription ?? "舞台输入失败");return }
-                    print("macOS: WKWebView loaded the offline stage and accepted key, pointer, wheel and reset.")
-                    exit(EXIT_SUCCESS)
-                }
+                self.checkKeyboardMenu()
             } else {
                 self.updateInput()
                 if !CGPreflightListenEventAccess() && !UserDefaults.standard.bool(forKey:"requestedInputAccess") {
@@ -100,6 +106,67 @@ final class Companion: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             }
         }
     }
+    private func checkKeyboardMenu() {
+        web.evaluateJavaScript("document.querySelector('canvas').dataset.keyboardTemplate") { value, error in
+            guard (value as? String) == "macos",
+                  let families = self.menu.item(withTitle:"键盘模板")?.submenu,
+                  let linux = families.item(withTitle:"Linux")?.submenu,
+                  let compact = linux.item(withTitle:"无数字区") else {
+                self.fail(error?.localizedDescription ?? "Mac 默认键盘或菜单无效");return
+            }
+            linux.performActionForItem(at:linux.index(of:compact))
+            guard self.keyboardTemplate == "linux-tkl" else {self.fail("键盘选择未保存");return}
+            guard physicalKeys[55]=="MetaLeft", physicalKeys[54]=="MetaRight",
+                  physicalKeys[58]=="AltLeft", physicalKeys[61]=="AltRight", physicalKeys[49]=="Space", physicalKeys[123]=="ArrowLeft",
+                  physicalKeys[82]=="Numpad0",physicalKeys[62]=="ControlRight" else { self.fail("物理键位表无效");return }
+            self.web.evaluateJavaScript("""
+              const stage = document.querySelector('canvas');
+              const accepted = window.buddyInput({kind:'key',code:'Space',down:true});
+              const button = window.buddyInput({kind:'pointer',x:0.5,y:0.4,buttons:1});
+              const wheel = window.buddyInput({kind:'wheel',dx:0,dy:3});
+              const direction = stage.dataset.status;
+              const reset = window.buddyInput({kind:'reset'});
+              stage.dataset.keyboardTemplate==='linux-tkl' && accepted && button && wheel && reset && direction==='滚轮向下' && stage.dataset.status==='待机'
+              """) { success,error in
+                if error != nil || (success as? Bool) != true { self.fail(error?.localizedDescription ?? "舞台输入失败");return }
+                self.preferences.removePersistentDomain(forName:self.checkDomain)
+                print("macOS: native Mac default, saved Linux compact menu choice, offline stage, key, pointer, wheel and reset passed.")
+                exit(EXIT_SUCCESS)
+            }
+        }
+    }
+
+    private func applyKeyboardTemplate() {
+        guard ready else { return }
+        web.evaluateJavaScript("window.keyBuddy.setKeyboardTemplate('\(keyboardTemplate)')", completionHandler:nil)
+    }
+
+    @objc private func selectKeyboard(_ sender:NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        preferences.set(id, forKey:"keyboardTemplate")
+        applyKeyboardTemplate()
+        rebuildMenu()
+    }
+
+    private func makeKeyboardMenu() -> NSMenuItem {
+        let root = NSMenuItem(title:"键盘模板", action:nil, keyEquivalent:"")
+        let families = NSMenu()
+        for (family, title) in keyboardFamilies {
+            let platform = families.addItem(withTitle:title, action:nil, keyEquivalent:"")
+            let sizes = NSMenu()
+            for (suffix, name) in keyboardSizes {
+                let row = sizes.addItem(withTitle:name, action:#selector(selectKeyboard(_:)), keyEquivalent:"")
+                let id = family + suffix
+                row.target = self
+                row.representedObject = id
+                if id == keyboardTemplate { row.state = .on; platform.state = .on }
+            }
+            platform.submenu = sizes
+        }
+        root.submenu = families
+        return root
+    }
+
     private func send(_ packet:BuddyEvent){
         guard ready,let bytes=try? JSONSerialization.data(withJSONObject:packet),
               let text=String(data:bytes,encoding:.utf8) else { return }
@@ -127,6 +194,7 @@ final class Companion: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         menu.addItem(withTitle:"键鼠搭子  \(version)",action:nil,keyEquivalent:"")
         if !input.running && !paused && visible {item("允许键鼠联动…",#selector(requestAccess))}
         menu.addItem(.separator())
+        menu.addItem(makeKeyboardMenu())
         item(visible ? "隐藏桌宠":"显示桌宠",#selector(toggleVisible))
         item(paused ? "继续键鼠联动":"暂停键鼠联动",#selector(togglePause))
         for (id,name) in [("box","工具箱"),("fox","赤狐（半成品）"),("bear","奶油熊（半成品）")] {

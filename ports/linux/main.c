@@ -9,7 +9,7 @@
 #define BUDDY_DATA "/usr/share/jianshudazi"
 #endif
 #ifndef BUDDY_VERSION
-#define BUDDY_VERSION "1.0.0"
+#define BUDDY_VERSION "1.2.11"
 #endif
 
 typedef struct {
@@ -17,10 +17,33 @@ typedef struct {
     GtkStatusIcon *tray;
     WebKitWebView *view;
     BuddyInput *input;
-    char *data_dir;
+    char *data_dir, *keyboard_path;
+    const char *keyboard_template;
     const char *skin;
     gboolean ready,paused,smoke;
 } Buddy;
+
+static const struct {
+    const char *title, *ids[2];
+} keyboard_families[] = {
+    {"Linux", {"linux", "linux-tkl"}},
+    {"Windows", {"windows", "windows-tkl"}},
+    {"macOS", {"macos", "macos-tkl"}}
+};
+
+static const char *saved_keyboard(const char *path) {
+    g_autofree char *saved = NULL;
+    if (g_file_get_contents(path, &saved, NULL, NULL)) {
+        g_strstrip(saved);
+        for (guint i = 0; i < G_N_ELEMENTS(keyboard_families); i++) {
+            for (guint j = 0; j < G_N_ELEMENTS(keyboard_families[i].ids); j++) {
+                const char *id = keyboard_families[i].ids[j];
+                if (!strcmp(id, saved)) return id;
+            }
+        }
+    }
+    return "linux";
+}
 
 static char *find_assets(void) {
     // Keep the extracted .deb usable in a user's own prefix as well as under /usr.
@@ -55,6 +78,46 @@ static void set_skin(Buddy *buddy,const char *skin) {
     send_event(payload,buddy);
 }
 
+static void apply_keyboard(Buddy *buddy) {
+    if (!buddy->ready) return;
+    g_autofree char *script = g_strdup_printf("window.keyBuddy.setKeyboardTemplate('%s')", buddy->keyboard_template);
+    js(buddy, script);
+}
+
+static void keyboard_changed(GtkCheckMenuItem *item, Buddy *buddy) {
+    if (!buddy->ready || !gtk_check_menu_item_get_active(item)) return;
+    buddy->keyboard_template = g_object_get_data(G_OBJECT(item), "keyboard-id");
+    apply_keyboard(buddy);
+    g_autofree char *directory = g_path_get_dirname(buddy->keyboard_path);
+    if (g_mkdir_with_parents(directory, 0700) != 0 ||
+        !g_file_set_contents(buddy->keyboard_path, buddy->keyboard_template, -1, NULL))
+        error_dialog("键盘已切换，但设置无法写入用户配置目录。");
+}
+
+static GtkWidget *keyboard_menu(Buddy *buddy) {
+    const char *sizes[] = {"全尺寸", "无数字区"};
+    GtkWidget *root = gtk_menu_item_new_with_label("键盘模板");
+    GtkWidget *families = gtk_menu_new();
+    GSList *group = NULL;
+    for (guint i = 0; i < G_N_ELEMENTS(keyboard_families); i++) {
+        GtkWidget *family = gtk_menu_item_new_with_label(keyboard_families[i].title);
+        GtkWidget *menu = gtk_menu_new();
+        for (guint j = 0; j < G_N_ELEMENTS(sizes); j++) {
+            const char *id = keyboard_families[i].ids[j];
+            GtkWidget *item = gtk_radio_menu_item_new_with_label(group, sizes[j]);
+            group = gtk_radio_menu_item_get_group(GTK_RADIO_MENU_ITEM(item));
+            g_object_set_data(G_OBJECT(item), "keyboard-id", (gpointer)id);
+            if (!strcmp(id, buddy->keyboard_template)) gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item), TRUE);
+            g_signal_connect(item, "toggled", G_CALLBACK(keyboard_changed), buddy);
+            gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
+        }
+        gtk_menu_item_set_submenu(GTK_MENU_ITEM(family), menu);
+        gtk_menu_shell_append(GTK_MENU_SHELL(families), family);
+    }
+    gtk_menu_item_set_submenu(GTK_MENU_ITEM(root), families);
+    return root;
+}
+
 static void sync_input(Buddy *buddy) {
     gboolean visible=gtk_widget_get_visible(buddy->window);
     gtk_menu_item_set_label(GTK_MENU_ITEM(buddy->visibility),visible?"隐藏桌宠":"显示桌宠");
@@ -76,9 +139,14 @@ static void skin_changed(GtkCheckMenuItem *item,Buddy *buddy) {
     if (gtk_check_menu_item_get_active(item)) set_skin(buddy,g_object_get_data(G_OBJECT(item),"skin"));
 }
 
-static gboolean drag(GtkWidget *widget,GdkEventButton *event,Buddy *buddy) {
+static gboolean pet_button(GtkWidget *widget,GdkEventButton *event,Buddy *buddy) {
     (void)widget;
-    if (event->type!=GDK_BUTTON_PRESS || event->button!=1) return FALSE;
+    if (event->type!=GDK_BUTTON_PRESS) return FALSE;
+    if (event->button == 3) {
+        gtk_menu_popup_at_pointer(GTK_MENU(buddy->menu), (GdkEvent *)event);
+        return TRUE;
+    }
+    if (event->button!=1) return FALSE;
     gtk_window_begin_move_drag(GTK_WINDOW(buddy->window),1,event->x_root,event->y_root,event->time);
     return TRUE;
 }
@@ -96,6 +164,7 @@ static GtkWidget *make_menu(Buddy *buddy) {
     GtkWidget *menu=gtk_menu_new();
     GtkWidget *title=gtk_menu_item_new_with_label("键鼠搭子 v" BUDDY_VERSION);
     gtk_widget_set_sensitive(title,FALSE);gtk_menu_shell_append(GTK_MENU_SHELL(menu),title);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), keyboard_menu(buddy));
     GSList *group=NULL;
     const char *labels[]={"工具箱","赤狐","奶油熊"},*skins[]={"box","fox","bear"};
     for (guint i=0;i<G_N_ELEMENTS(skins);i++) {
@@ -123,7 +192,13 @@ static void native_message(WebKitUserContentManager *manager,WebKitJavascriptRes
     (void)manager;
     char *message=jsc_value_to_string(webkit_javascript_result_get_js_value(result));
     if (!strcmp(message,"ready") && !buddy->ready) {
-        buddy->ready=TRUE;set_skin(buddy,buddy->skin);sync_input(buddy);
+        buddy->ready=TRUE;set_skin(buddy,buddy->skin);apply_keyboard(buddy);sync_input(buddy);
+        if (buddy->smoke) {
+            g_autofree char *probe = g_build_filename(buddy->data_dir, "smoke.js", NULL);
+            g_autofree char *test = NULL;
+            if (g_file_get_contents(probe, &test, NULL, NULL)) js(buddy, test);
+            else g_printerr("Cannot load isolated smoke probe\n");
+        }
     }
     if (buddy->smoke && g_str_has_prefix(message,"keybuddy-smoke-")) gtk_window_set_title(GTK_WINDOW(buddy->window),message);
     g_free(message);
@@ -132,14 +207,6 @@ static void native_message(WebKitUserContentManager *manager,WebKitJavascriptRes
 static void loaded(WebKitWebView *view,WebKitLoadEvent phase,Buddy *buddy) {
     (void)view;
     if (phase!=WEBKIT_LOAD_FINISHED) return;
-    if (buddy->smoke) {
-        char *test=NULL;
-        g_autofree char *probe=g_build_filename(buddy->data_dir,"smoke.js",NULL);
-        if (!g_file_get_contents(probe,&test,NULL,NULL)) {
-            g_printerr("Cannot load isolated smoke probe\n");return;
-        }
-        js(buddy,test);g_free(test);
-    }
     js(buddy,"(()=>{const check=()=>{if(window.buddyReady===true && typeof window.buddyInput==='function')"
         "window.webkit.messageHandlers.native.postMessage('ready');else setTimeout(check,40);};check();})();");
 }
@@ -181,7 +248,7 @@ static void activate(GtkApplication *app,Buddy *buddy) {
     gtk_event_box_set_visible_window(GTK_EVENT_BOX(surface),FALSE);
     gtk_event_box_set_above_child(GTK_EVENT_BOX(surface),TRUE);
     gtk_widget_add_events(surface,GDK_BUTTON_PRESS_MASK);
-    g_signal_connect(surface,"button-press-event",G_CALLBACK(drag),buddy);
+    g_signal_connect(surface,"button-press-event",G_CALLBACK(pet_button),buddy);
     gtk_container_add(GTK_CONTAINER(surface),GTK_WIDGET(buddy->view));
     gtk_container_add(GTK_CONTAINER(overlay),surface);
     gtk_container_add(GTK_CONTAINER(window),overlay);
@@ -228,8 +295,10 @@ int main(int argc,char **argv) {
         fputs("无法连接 X11 桌面。请在已登录的 Xorg 会话中启动键鼠搭子。\n",stderr);return 2;
     }
     buddy.data_dir=find_assets();
+    buddy.keyboard_path = g_build_filename(g_get_user_config_dir(), "jianshudazi", "keyboard-template", NULL);
+    buddy.keyboard_template = saved_keyboard(buddy.keyboard_path);
     GtkApplication *app=gtk_application_new("com.guoxinseed.JianShuDaZi",buddy.smoke?G_APPLICATION_NON_UNIQUE:G_APPLICATION_FLAGS_NONE);
     g_signal_connect(app,"activate",G_CALLBACK(activate),&buddy);
     int status=g_application_run(G_APPLICATION(app),argc,argv);
-    g_object_unref(app);g_free(buddy.data_dir);return status;
+    g_object_unref(app);g_free(buddy.data_dir);g_free(buddy.keyboard_path);return status;
 }

@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-release_url=https://github.com/Gerson369/jianshudazi/releases/download/desktop-v1.0.0
+release_url=https://github.com/Gerson369/jianshudazi/releases/download/v1.2.11
 app_id=com.gerson369.jianshudazi
 
 die() { printf '%s\n' "$*" >&2; exit 1; }

@@ -6,9 +6,11 @@
 
 **[打开在线体验](https://gerson369.github.io/jianshudazi/)**
 
-**[下载 v1.2.10 · Windows x64](https://github.com/Gerson369/jianshudazi/releases/download/v1.2.10/JianShuDaZi-v1.2.10-windows-x64.zip)** · [安装 macOS / Linux 桌面版](https://gerson369.github.io/jianshudazi/#install-desktop) · [Windows 更新记录](CHANGELOG.md)
+**[下载 v1.2.11 · Windows x64](https://github.com/Gerson369/jianshudazi/releases/download/v1.2.11/JianShuDaZi-v1.2.11-windows-x64.zip)** · [安装 macOS / Linux 桌面版](https://gerson369.github.io/jianshudazi/#install-desktop) · [版本记录](CHANGELOG.md)
 
 **形象**　工具箱是正式形象。赤狐和奶油熊归在「半成品」，外观和动作仍在打磨。
+
+三个系统共用同一个发布版本。键盘模板初次使用时跟随本机，之后可以在桌宠的「键盘模板」里跨系统选择全尺寸或无数字区布局。Windows 上也能选用带 ⌘、⌥ 的 Mac 键盘。改动只影响桌宠显示和指尖落点，电脑本身的快捷键照常使用。
 
 ## Windows 使用方法
 
@@ -28,10 +30,10 @@
 curl -fsSL https://gerson369.github.io/jianshudazi/install.sh | sh
 ```
 
-| 系统 | 使用说明 | 直接下载 v1.0.0 |
+| 系统 | 使用说明 | 直接下载 v1.2.11 |
 | --- | --- | --- |
-| macOS 13.5 及以上，Intel 或 Apple 芯片 | 应用未经 Apple 公证。首次打开若被系统拦截，核对来源后，可在「系统设置 → 隐私与安全性」批准打开；在「输入监控」允许键鼠搭子后，重新打开应用。 | [macOS 通用 ZIP](https://github.com/Gerson369/jianshudazi/releases/download/desktop-v1.0.0/JianShuDaZi-macOS-universal.zip) |
-| Ubuntu 22.04 及以上或 Debian 12，amd64 | 使用 X11 桌面会话。Wayland 用户请注销，在登录界面选择 Xorg 或 X11 会话。 | [Linux DEB](https://github.com/Gerson369/jianshudazi/releases/download/desktop-v1.0.0/JianShuDaZi-linux-amd64.deb) |
+| macOS 13.5 及以上，Intel 或 Apple 芯片 | 应用未经 Apple 公证。首次打开若被系统拦截，核对来源后，可在「系统设置 → 隐私与安全性」批准打开；在「输入监控」允许键鼠搭子后，重新打开应用。 | [macOS 通用 ZIP](https://github.com/Gerson369/jianshudazi/releases/download/v1.2.11/JianShuDaZi-macOS-universal.zip) |
+| Ubuntu 22.04 及以上或 Debian 12，amd64 | 使用 X11 桌面会话。Wayland 用户请注销，在登录界面选择 Xorg 或 X11 会话。 | [Linux DEB](https://github.com/Gerson369/jianshudazi/releases/download/v1.2.11/JianShuDaZi-linux-amd64.deb) |
 
 ## 直播与隐私
 
