@@ -149,7 +149,7 @@ kbd { display: inline-block; padding: 0 5px; font: 600 .9em/1.45 ui-monospace, m
 .features { display: grid; grid-template-columns: 1fr 1fr; gap: 24px clamp(24px,4vw,64px); }
 .features dt { font-weight: 730; }
 .features dd { margin-top: 5px; color: var(--muted); font-size: 14px; line-height: 1.75; }
-footer { border-top: 1px solid var(--line); justify-content: space-between; gap: 24px; padding: 26px 0 34px; color: var(--muted); font-size: 13px; }
+footer { flex-wrap: wrap; border-top: 1px solid var(--line); justify-content: space-between; gap: 24px; padding: 26px 0 34px; color: var(--muted); font-size: 13px; }
 .fine-print { line-height: 1.8; }
 .fine-print p + p { margin-top: 5px; }
 .fine-print a { color: var(--blue); text-decoration: underline; white-space: nowrap; font-size: inherit; }
@@ -157,6 +157,11 @@ footer { border-top: 1px solid var(--line); justify-content: space-between; gap:
 .sharing h2 { color: var(--ink); font-size: 16px; }
 .sharing img { display: block; width: 92px; height: 92px; image-rendering: pixelated; }
 .sharing a { display: inline-block; margin-top: 4px; color: var(--blue); font-size: 14px; }
+.support { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 40px; width: 100%; padding-top: 26px; border-top: 1px solid var(--line); }
+.support h2 { color: var(--ink); font-size: 22px; }
+.support p { max-width: 30em; margin-top: 6px; font-size: 15px; line-height: 1.75; }
+.support-code { display: inline-grid; gap: 6px; justify-items: center; max-width: 100%; color: var(--blue); }
+.support-code img { display: block; width: min(268px,100%); height: auto; border-radius: 10px; }
 @media (max-width: 860px) {
   .shell { width: calc(100% - 36px); }
   .workbench { grid-template-columns: 1fr; gap: 26px; }
