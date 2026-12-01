@@ -1,6 +1,6 @@
 import { mountScene } from './scene.js?rev=5aa73a78';
 
-import { refreshDownloadCount } from './downloads.js?rev=56791fc9';
+import { refreshDownloadCount } from './downloads.js?rev=d63eb606';
 
 if (!document.documentElement.classList.contains('embedded')) {
   refreshDownloadCount(document.querySelector('#download-count'));
