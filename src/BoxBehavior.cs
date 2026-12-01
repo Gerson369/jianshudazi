@@ -14,9 +14,10 @@ namespace Gerson.InputPet {
 
         struct Movement {
             public double Look, Lift, Handle, Bob, Lean;
+            public MechanicalMotion Parts;
             public void Add(Movement pose,double weight) {
                 Look+=pose.Look*weight; Lift+=pose.Lift*weight; Handle+=pose.Handle*weight;
-                Bob+=pose.Bob*weight; Lean+=pose.Lean*weight;
+                Bob+=pose.Bob*weight; Lean+=pose.Lean*weight; Parts.Add(pose.Parts,weight);
             }
         }
 
@@ -101,6 +102,7 @@ namespace Gerson.InputPet {
             if(gesture.Kind==BoxGesture.None)return pose;
             double t=(now-gesture.Start)/gesture.Duration;
             double beat=Pulse(t,0,1)*gesture.Strength;
+            pose.Parts=MechanicalMotion.Gesture(gesture.Kind,t,gesture.Side,gesture.Strength);
             switch(gesture.Kind){
                 case BoxGesture.Glance:
                     pose.Look=gesture.Side*beat*.85; pose.Lean=gesture.Side*Pulse(t,.08,.89)*.8; break;
@@ -145,6 +147,7 @@ namespace Gerson.InputPet {
         internal Expression Sample(double now) {
             var result=BoxMotion.Sample(now-openStart,interruptedAt);
             var move=MovementAt(now);
+            result.Parts=move.Parts;
             result.Handle=Math.Max(0,Math.Min(1,result.Handle+move.Handle));
             result.Gaze=move.Look;
             // Translate the web stage's distances to the native pose's four-unit lift and degree scale.

@@ -1,4 +1,6 @@
-const neutral = () => ({ look: 0, lift: 0, handle: 0, bob: 0, lean: 0 });
+import {partGesture} from './mechanical-motion.js?rev=a1f194fe';
+
+const neutral = () => ({look:0, lift:0, handle:0, bob:0, lean:0, tune:0, antenna:0, rock:0, shutter:0});
 const idleActions = ['glance', 'lookUp', 'rockHandle', 'stretch', 'open'];
 const durations = {glance: 1900, lookUp: 1650, rockHandle: 1220, stretch: 2050, open: 3650,
   typing: 600, tracking: 840, clicking: 460, scrolling: 650};
@@ -55,7 +57,7 @@ function gesturePose(gesture, now) {
       pose.bob = gesture.side * beat * .65;
       break;
   }
-  return pose;
+  return Object.assign(pose, partGesture(gesture.kind, t, gesture.side, gesture.strength));
 }
 
 // All decisions occur at an input or a scheduled deadline. Rendering may sample the

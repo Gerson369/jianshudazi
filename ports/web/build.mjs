@@ -26,10 +26,10 @@ async function inlineModule(file, parents = []) {
 }
 
 const assets = {};
-for (const name of ['body', 'characters', 'mouse', 'paw', 'box-motion']) {
-  const file = name + '.webp';
+for (const file of ['body.webp', 'characters.webp', 'mouse.webp', 'paw.webp', 'box-motion.webp',
+  'radio.png', 'camera.png', 'shoulder-hardware.png', 'mechanical-body-parts.png']) {
   const data = await readFile(path.join(root, site, 'art', file));
-  assets[file] = 'data:image/webp;base64,' + data.toString('base64');
+  assets[file] = 'data:image/' + path.extname(file).slice(1) + ';base64,' + data.toString('base64');
 }
 const scene = await inlineModule('scene.js');
 const template = await readFile(path.join(out, 'stage.template.html'), 'utf8');

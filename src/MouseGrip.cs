@@ -23,6 +23,7 @@ namespace Gerson.InputPet {
             public bool Used,Held;
             public long Start,Release;
             public double StartDepth;
+            public double Sample(long now,bool animate) { return animate ? Depth(now) : Held ? 1 : 0; }
             public double Depth(long now){
                 if(!Used)return 0;
                 if(!Held && now>=Release)return 1-Ease((now-Release)/(double)UpMs);
@@ -57,6 +58,7 @@ namespace Gerson.InputPet {
             ResumeHeldButton(now);
         }
         public void Reset(){Array.Clear(strokes,0,strokes.Length);selected=0;returnAt=long.MaxValue;aimFrom=contacts[0];aimStart=-1000;}
+        internal double PrimaryDepth(long now) { return strokes[0].Depth(now); }
         public bool Animating(long now){
             foreach(var s in strokes)
                 if(s.Used && (s.Held?now<=s.Start+DownMs+40:now<=s.Release+UpMs+40))return true;
@@ -66,7 +68,11 @@ namespace Gerson.InputPet {
             public Rect Shell,Hand;
             public Point Wrist,Tip;
             public int ContactButton;
-            public Point Button(int i){return OnSurface(contacts[i]);}
+            public double SecondaryWeight;
+            public double Depth,LeftDepth,RightDepth,MiddleDepth;
+            public MouseWheel.FingerPose Roll;
+            public double Pressure(int button) { return button==0 ? LeftDepth : button==1 ? RightDepth : MiddleDepth; }
+            public Point Button(int i,Vector offset=default(Vector)){return OnSurface(contacts[i]+offset);}
             public Point OnSurface(Point pixel){
                 return new Point(Shell.X+Shell.Width*pixel.X/160,Shell.Y+Shell.Height*pixel.Y/111);
             }
@@ -74,7 +80,9 @@ namespace Gerson.InputPet {
         public Pose At(Point center,long now,bool animate,double shellScale=1,MouseWheel.FingerPose finger=default(MouseWheel.FingerPose)){
             ResumeHeldButton(now);
             var active=strokes[selected];
-            double depth=animate?active.Depth(now):(active.Held?1:0);
+            double selectedDepth=active.Sample(now,animate);
+            double left=strokes[0].Sample(now,animate), right=strokes[1].Sample(now,animate), middle=strokes[2].Sample(now,animate);
+            double depth=Math.Max(left,Math.Max(right,middle));
             Point aim=animate?Aim(now):contacts[selected];
             // Held clicks retain their original surface contact during scrolling.
             double rollGrip=finger.Grip;
@@ -82,12 +90,14 @@ namespace Gerson.InputPet {
             rollGrip*=1-depth;
             Point wheelTip=contacts[2]+finger.Offset;
             aim+=(wheelTip-aim)*rollGrip;
-            bool touching=depth>=.99 && aim==contacts[selected];
+            bool touching=selectedDepth>=.99 && aim==contacts[selected];
             if(touching)depth=1;
             double travel=4*depth;
-            var p=new Pose{ContactButton=touching?selected:-1,Shell=new Rect(center.X-22*shellScale,center.Y+(-11+travel)*shellScale,44*shellScale,(31-travel)*shellScale)};
-            p.Tip=p.OnSurface(aim);
             double rightWeight=Ease((aim.X-contacts[0].X)/(contacts[1].X-contacts[0].X));
+            var p=new Pose{ContactButton=touching?selected:-1,SecondaryWeight=rightWeight,
+                Depth=depth,LeftDepth=left,RightDepth=right,MiddleDepth=middle,Roll=finger,
+                Shell=new Rect(center.X-22*shellScale,center.Y+(-11+travel)*shellScale,44*shellScale,(31-travel)*shellScale)};
+            p.Tip=p.OnSurface(aim);
             double lift=6*(1-depth)*(1-rollGrip)*shellScale;
             p.Tip.Offset(lift*rightWeight*RightNormal.X,-lift*(1+rightWeight*(RightNormal.Y-1)));
             p.Hand=new Rect(p.Tip.X-FingerX*PawWidth,p.Tip.Y-FingerY*PawHeight,PawWidth,PawHeight);

@@ -99,15 +99,15 @@ try {
     await input({kind:'wheel',dx,dy});assert.equal(await status(),expected);
   }
   const portraits=[];
-  for(const skin of ['fox','bear','box']){
+  for(const skin of ['radio','camera','fox','bear','box']){
     assert.equal(await input({kind:'skin',skin}),true);
     portraits.push(await evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(play.toDataURL()))))'));
   }
-  assert.equal(new Set(portraits).size,3);
+  assert.equal(new Set(portraits).size,5);
   assert.equal(await input({kind:'reset'}),true);assert.equal(await status(),'待机');
   assert.equal(await input({kind:'key',code:'UnknownKey',down:true}),false);
   assert.deepEqual(errors,[]);assert.deepEqual(network,[]);
-  console.log('Offline file: stage painted, transparent corner, six template switches, modifier contact pixels, physical key contact/release, chords, wheel, three skins and reset passed.');
+  console.log('Offline file: stage painted, transparent corner, six template switches, modifier contact pixels, physical key contact/release, chords, wheel, five skins and reset passed.');
 } finally {
   proc.kill();await exited;
   await rm(profile,{recursive:true,force:true,maxRetries:4,retryDelay:150});

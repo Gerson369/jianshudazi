@@ -14,7 +14,7 @@ namespace Gerson.InputPet {
         public bool StartWithWindows=true,AutoUpdate=true;
         public int KeyboardWidth;
         public LayoutChoice Template {get{return Layouts.All.FirstOrDefault(x=>x.Name==Layout)??Layouts.All[0];}}
-        public double OriginalBoardWidth {get{return Template.BoardWidth(Character!="工具箱");}}
+        public double OriginalBoardWidth {get{return Template.BoardWidth(IsAnimal(Character));}}
         public double KeyboardScale {
             get{return Independent?KeyboardWidth*PetScene.SceneWidth/(Width*OriginalBoardWidth):0.92;}
         }
@@ -25,7 +25,8 @@ namespace Gerson.InputPet {
             return 100-(int)Math.Round(16*progress);
         }
         public string Character="工具箱", Layout="Gerson 108";
-        public static readonly string[] Characters={"工具箱","赤狐","奶油熊"};
+        public static readonly string[] Characters={"工具箱","收音机","小相机","赤狐","奶油熊"};
+        public static bool IsAnimal(string character){return character=="赤狐" || character=="奶油熊";}
         public static readonly string Folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Gerson","InputPet");
         public static Preferences Load(string file) {
             var p=new Preferences();

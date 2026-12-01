@@ -1,13 +1,17 @@
 import {updatePoint, modifierKey, contactHoldMs, typingTarget, advanceTip} from './key-contact.js?rev=549a3e2f';
-import {createBoxBehavior} from './box-behavior.js?rev=9ad967cd';
+import {keyboardHand, mouseHand} from './mechanical-pose.js?rev=9a1f53fa';
+import {bodyMotion, createTuningDial} from './mechanical-motion.js?rev=a1f194fe';
+import {createBoxBehavior} from './box-behavior.js?rev=74f4e858';
 import {readKeyboardTemplates,center,hitKey,keyboardPlate,drawKey} from './keyboard.js?rev=c1f470ce';
-import {loadArt,drawPet,drawPaws} from './pet-art.js?rev=59ac9b88';
+import {loadArt,drawPet,drawPaws} from './pet-art.js?rev=89c1a674';
+
+import {buttonPoints, mouseSurfacePoint, clickDepth, createMouseContact} from './mouse-contact.js?rev=c47396a1';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const ease=v=>{const t=clamp(v,0,1);return t*t*(3-2*t);};
 const lerp=(a,b,t)=>a+(b-a)*t;
 const STAGE_TOP_MARGIN = 10; // Reserve space for the raised handle in the shared input and drawing transform.
-const buttonPoints=[[92,67],[89,30],[135,55]];
+
 const wheelClip=new Path2D('M69 19 Q73 14 78 14 C91 10 102 23 109 37 Q114 45 104 46 L97 47 Q93 47 89 41 Q79 28 69 22 Z');
 const isEditor=target=>target instanceof Element && (target.isContentEditable || !!target.closest('input,textarea,select,[role="textbox"]'));
 const isControl=target=>target instanceof Element && !!target.closest('button,a,summary,[role="button"]');
@@ -35,14 +39,14 @@ function startWheel(run,sign,horizontal,time){
   return {sign,horizontal,start:time,last:time,entry,base:entry.turns};
 }
 
-function drawMouse(ctx,image,pose,wheel,reduced) {
+function drawMouse(ctx,image,pose,wheel,reduced,depths) {
   const {x,y,w,h,hit}=pose;
   ctx.save();ctx.translate(x,y);ctx.scale(w/160,h/111);
   ctx.drawImage(image,0,0,160,111);
   if(wheel.active){
     ctx.save();
     if(!reduced && !wheel.horizontal){
-      ctx.save();ctx.clip(wheelClip);ctx.translate(89,30);ctx.rotate(49*Math.PI/180);
+      ctx.save();ctx.clip(wheelClip);ctx.translate(...buttonPoints[1]);ctx.rotate(49*Math.PI/180);
       ctx.strokeStyle='#c6bbab';ctx.lineWidth=2;
       for(let j=-3;j<=3;j++){
         const shift=j*10-((wheel.turns*.78)%1)*10;
@@ -56,25 +60,27 @@ function drawMouse(ctx,image,pose,wheel,reduced) {
     ctx.strokeStyle='#664734';ctx.lineWidth=6;ctx.stroke();ctx.strokeStyle='#ffd999';ctx.lineWidth=3;ctx.stroke();
     ctx.restore();
   }
-  if(hit!==null){
-    const [cx,cy]=buttonPoints[hit];
-    ctx.beginPath();ctx.ellipse(cx,cy,9,hit===2?5.7:6.4,hit===2?.26:0,0,2*Math.PI);
-    ctx.strokeStyle=hit===2?'#4f9dcc':'#f3a34f';ctx.lineWidth=3.8;ctx.stroke();
+  for (let button=0; button<buttonPoints.length; button++) {
+    if (depths ? depths[button]<.99 : button!==hit) continue;
+    const [cx,cy]=buttonPoints[button];
+    ctx.beginPath();ctx.ellipse(cx,cy,9,button===2?5.7:6.4,button===2?.26:0,0,2*Math.PI);
+    ctx.strokeStyle=button===2?'#4f9dcc':'#f3a34f';ctx.lineWidth=3.8;ctx.stroke();
   }
   ctx.restore();
 }
-function mousePose(pointer,click,wheel,now,reduced){
-  const w=94,depth=click?(reduced?1:ease((now-click.since)/52)*(1-ease((now-click.end)/100))):0;
+function mousePose(pointer,contact,wheel,grip){
+  const w=94,depth=contact.depth;
   const h=65-5*depth,x=pointer.x-w/2,y=pointer.y-32.5+5*depth;
-  const button=click?.button??0;
-  const [bx,by]=buttonPoints[button];
-  const grip=reduced || click?0:wheel.grip;
-  const target={x:x+w/160*lerp(bx,89+wheel.x,grip),
-    y:y+h/111*lerp(by,30+wheel.y,grip)-9*(1-grip)*(1-depth)};
-  return {x,y,w,h,hit:depth>.68?button:null,target};
+  const shell={x,y,w,h};
+  const [bx,by]=contact.aim, [wx,wy]=buttonPoints[1];
+  const target=mouseSurfacePoint(shell,lerp(bx,wx+wheel.x,grip),lerp(by,wy+wheel.y,grip));
+  target.y-=9*(1-grip)*(1-depth);
+  return {...shell,depth,grip,hit:contact.hit,target};
 }
 export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeInput=false,seed,keyboardTemplates,initialKeyboardTemplate}={}){
   const sessionSeed = seed ?? crypto.getRandomValues(new Uint32Array(1))[0];
+  const dial = createTuningDial();
+  const mouseContact = createMouseContact();
   const behavior = createBoxBehavior(sessionSeed, performance.now());
   let behaviorTimer = 0, timerDue = Infinity;
   const ctx=canvas.getContext('2d');
@@ -94,7 +100,7 @@ export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeI
   let lastSide='left',skinChanged=true,viewport={sx:1,dx:0,dy:0,width:1000,height:540,dpr:1};
   let pointer={x:899,y:425},smoothPointer={...pointer},left={x:240,y:316},right={...pointer},gaze={x:0,y:0};
   function boxEnabled() {
-    return alive && art && skin === 'box' && visible && !document.hidden && !reduced.matches;
+    return alive && art && ['box','radio','camera'].includes(skin) && visible && !document.hidden && !reduced.matches;
   }
   function stopBehaviorTimer() {
     clearTimeout(behaviorTimer);
@@ -182,7 +188,8 @@ export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeI
     const current=buttons.get(button);
     if(current?.held){current.sources.add(source);return;}
     wake(now);
-    buttons.set(button,{button,since:now,end:Infinity,held:true,sources:new Set([source]),order:++sequence});
+    buttons.set(button,{button,since:now,fromDepth:clickDepth(current,now),end:Infinity,held:true,sources:new Set([source]),order:++sequence});
+    mouseContact.sample(buttons.values(),now,reduced.matches);
     lastMouse=now;boxInput('clicking',now);report(['鼠标左键','鼠标中键','鼠标右键'][button]);
   }
   function releaseMouse(button,source,now){
@@ -197,7 +204,7 @@ export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeI
     const now = performance.now();
     if (settle) wake(now);
     else { wakeIdle = 0; wokeAt = -Infinity; }
-    strikes.clear();buttons.clear();touches.clear();roll=null;keyUntil=lastTap=lastMouse=-Infinity;
+    strikes.clear();buttons.clear();mouseContact.reset();touches.clear();roll=null;keyUntil=lastTap=lastMouse=-Infinity;
     if (!settle) skinChanged = true;
     if (settle) boxInput(null,now); else restartBehavior(now);
     lastActivity=now;report('待机');
@@ -259,12 +266,14 @@ export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeI
   listenInput(canvas,'wheel',e=>{if(isWheelInput(e))e.preventDefault();},{passive:false});
   listenInput(window,'wheel',e=>{
     if(!isWheelInput(e))return;
-    scroll(e.deltaX,e.deltaY,performance.now());
+    const unit=e.deltaMode===1 ? 30 : e.deltaMode===2 ? 120 : 1;
+    scroll(e.deltaX*unit,e.deltaY*unit,performance.now());
   },observe);
   function scroll(dx,dy,now){
     const horizontal=Math.abs(dx)>Math.abs(dy);
     // DOM deltaY is positive toward the bottom, the painted wheel's positive turn is up.
     const sign=Math.sign(horizontal?dx:-dy);
+    if (skin==='radio' || skin==='camera') dial.turn(clamp((horizontal ? dx : -dy)/100,-2,2),now);
     roll=startWheel(roll,sign,horizontal,now);
     lastMouse=now;wake(now);boxInput('scrolling',now,sign);report(horizontal?(sign>0?'滚轮向右':'滚轮向左'):(sign>0?'滚轮向上':'滚轮向下'));
   }
@@ -310,13 +319,14 @@ export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeI
       return true;
     });
     const held=notes.filter(s=>s.sources.size);
-    const clicks=Array.from(buttons.values()).sort((a,b)=>Number(b.held)-Number(a.held)||b.order-a.order);
+    const clicks=Array.from(buttons.values());
     const wheel=sampleWheel(roll,now);
     const mouseActive=Boolean(clicks.length||now-lastMouse<430||wheel.active);
     const k=reduced.matches||skinChanged?1:1-Math.exp(-dt/38);
     smoothPointer=updatePoint(smoothPointer,pointer,k);
-    const mouse=mousePose(smoothPointer,clicks[0],wheel,now,reduced.matches);
-    const box=skin==='box';
+    const contact=mouseContact.sample(clicks,now,reduced.matches);
+    const mouse=mousePose(smoothPointer,contact,wheel,reduced.matches || clicks.length ? 0 : wheel.grip);
+    const box=['box','radio','camera'].includes(skin);
     const oneTypingHand = box || mouseActive;
     const leftNote = typingTarget(oneTypingHand ? notes : notes.filter(note => note.side === 'left'));
     const rightNote = oneTypingHand ? null : typingTarget(notes.filter(note => note.side === 'right'));
@@ -325,7 +335,12 @@ export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeI
     left = advanceTip(left, leftNote, leftRest, k, dt, now);
     // The contacted fingertip and the small wheel must stay in phase.
     const rightBlend=reduced.matches||skinChanged?1:wheel.active&&mouseActive?1-Math.exp(-dt/14):k;
-    right = advanceTip(right, rightNote, rightRest, rightBlend, dt, now);
+    let gripBlend = rightBlend;
+    if ((skin === 'radio' || skin === 'camera') && (clicks.length || mouse.grip > 0)) {
+      // Contact already follows the mechanical path between button surfaces.
+      gripBlend = 1;
+    }
+    right = advanceTip(right, rightNote, rightRest, gripBlend, dt, now);
     const keyboardLook=held[0]||notes[0];
     if(keyboardLook)lastKeyPoint=keyboardLook.pos;
     const goal=held.length||now<keyUntil ? lastKeyPoint : mouseActive && (lastMouse>=keyUntil||clicks.some(c=>c.held)) ? smoothPointer : null;
@@ -335,6 +350,14 @@ export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeI
     const tap=reduced.matches?0:clamp(1-(now-lastTap)/165,0,1);
     const state={skin,now,idle:held.length||clicks.some(c=>c.held)?0:idle,left,right,gaze,tap,reduced:reduced.matches,wakeIdle,wakeAge:now-wokeAt,
       boxBehavior:box ? behavior.sample(now) : null};
+    const mechanical = skin === 'radio' || skin === 'camera';
+    if (mechanical) {
+      const contactAge = leftNote?.contactAt == null || reduced.matches ? -1 : now - leftNote.contactAt;
+      state.leftHand = keyboardHand(left.x - leftRest.x, left.y - leftRest.y, contactAge);
+      const wheelFinger = reduced.matches ? {x:0,y:0,grip:Number(wheel.active)} : wheel;
+      state.rightHand = mouseHand(mouse,contact.depths,wheelFinger,clamp((smoothPointer.x - 900)/30,-1,1));
+      state.hardwareMotion=bodyMotion(state.boxBehavior,dial.at(now),clickDepth(buttons.get(0),now),reduced.matches);
+    }
     skinChanged=false;
     const {dpr,sx,dx,dy}=viewport;
     ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);
@@ -342,7 +365,7 @@ export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeI
     ctx.drawImage(plate,48,341,750,175);
     for(const note of notes)if(note.contactAt!==null)drawKey(ctx,note.cap,true);
     drawPet(ctx,art,state);
-    drawMouse(ctx,art.mouse,mouse,wheel,reduced.matches);
+    drawMouse(ctx,art.mouse,mouse,wheel,reduced.matches,mechanical ? contact.depths : null);
     drawPaws(ctx,art,state);
     if(onFirstFrame){onFirstFrame();onFirstFrame=null;}
     if(idle>1250&&!held.length&&!clicks.length)report('待机');
@@ -366,7 +389,7 @@ export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeI
     }
   });
   io.observe(canvas);
-  const ready=loadArt(assetUrl).then(loaded=>{art=loaded;restartBehavior();schedule();});
+  const ready=loadArt(assetUrl,nativeInput).then(loaded=>{art=loaded;restartBehavior();schedule();});
   function setKeyboardTemplate(id) {
     if (!layouts.has(id)) return false;
     if (keyboardId === id) return true;
@@ -378,9 +401,15 @@ export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeI
     schedule();
     return true;
   }
-  return {ready,input,setKeyboardTemplate,setSkin(value){
-    if(!['box','fox','bear'].includes(value))return;
-    if (skin === value) return;
-    skin=value;reset();schedule();
-  },destroy(){alive=false;stopBehaviorTimer();controller.abort();ro.disconnect();io.disconnect();cancelAnimationFrame(raf);}};
+  let requestedSkin = skin;
+  async function setSkin(value) {
+    if (!['box','radio','camera','fox','bear'].includes(value)) return false;
+    requestedSkin = value;
+    if (!art) await ready;
+    if (value !== skin && (value === 'radio' || value === 'camera')) await art.prepareSkin(value);
+    if (!alive || value !== requestedSkin) return false;
+    if (value !== skin) { skin = value; dial.reset(); reset(); schedule(); }
+    return true;
+  }
+  return {ready,input,setKeyboardTemplate,setSkin,destroy(){alive=false;stopBehaviorTimer();controller.abort();ro.disconnect();io.disconnect();cancelAnimationFrame(raf);}};
 }

@@ -103,7 +103,41 @@ namespace Gerson.InputPet {
             Expect(!scene.CurrentExpression.Moving,"switching back retained animal pose");
         }
 
+        static void CheckMechanicalControls() {
+            long now=0;
+            var scene=new PetScene(()=>now,42);
+            scene.Configure(new Preferences{Character="小相机"});
+            scene.ScrollWheel(120,false); now=160; scene.Tick();
+            Expect(Near(scene.PartsAt(now,true).Tune,.31),"one wheel detent");
+            scene.ScrollWheel(-120,false); now+=160; scene.Tick();
+            Expect(Near(scene.PartsAt(now,true).Tune,0),"reverse wheel detent");
+            scene.Buttons(4); now+=100;
+            Expect(Near(scene.PartsAt(now,true).Shutter,0),"right button should not take a picture");
+            scene.Buttons(1); now+=105;
+            Expect(Near(scene.PartsAt(now,true).Shutter,1),"hold shutter while the right button is down");
+            scene.Buttons(2); now+=50;
+            var release=scene.PartsAt(now,true).Shutter;
+            Expect(release>0 && release<1,"shutter travel during release");
+            scene.Buttons(1);
+            Expect(Near(scene.PartsAt(now,true).Shutter,release),"retrigger from current depth");
+            Expect(!scene.PartsAt(now,false).Moving,"reduced-motion hardware");
+            scene.Reset(); Expect(!scene.PartsAt(now,true).Moving,"clear moving parts after reset");
+
+            var behavior=new BoxBehavior(42,0);
+            for(now=0; now<70000; now+=17){
+                behavior.Advance(now);
+                var parts=behavior.Sample(now).Parts;
+                if(parts.Antenna < .6)continue;
+                behavior.Input(BoxGesture.Typing,now,true);
+                Expect(Near(parts.Antenna,behavior.Sample(now).Parts.Antenna),"interrupted antenna height");
+                Expect(Near(behavior.Sample(now+205).Parts.Antenna,0),"interrupted antenna settles");
+                return;
+            }
+            Expect(false,"animated radio antenna");
+        }
+
         internal static void Run(){
+            CheckMechanicalControls();
             CheckSchedule();CheckHinge();CheckInput();CheckPetScene();
         }
     }

@@ -15,6 +15,7 @@ namespace Gerson.InputPet {
         List<Cap> keycaps;
         string skin="工具箱";
         Animal animal;
+        MechanicalCharacter mechanicalCharacter;
         long lastTap=-1000;
         Vector eyeFollow;
         double headFollow;
@@ -43,7 +44,7 @@ namespace Gerson.InputPet {
             }
         }
         readonly List<Strike> strikes=new List<Strike>();
-        public static int HeightFor(string character){return character=="工具箱"?SceneHeight:Animal.Height;}
+        public static int HeightFor(string character){return Preferences.IsAnimal(character)?Animal.Height:SceneHeight;}
         bool showLetters=true;
         readonly HashSet<int> down=new HashSet<int>();
 
@@ -69,6 +70,7 @@ namespace Gerson.InputPet {
         int mouseButtons;
         readonly long[] mouseFlash=new long[3];
         readonly MouseGrip grip=new MouseGrip();
+        readonly TuningDial dial=new TuningDial();
         readonly MouseWheel wheel=new MouseWheel();
         internal double WheelPhase {get{return wheel.Phase;}}
         internal Vector WheelMotion(long now){return wheel.Motion(now);}
@@ -88,7 +90,12 @@ namespace Gerson.InputPet {
         }
         internal Point KeyContactPoint(int id){return KeyCenter(caps[id]);}
         internal void VisibleFingertips(out Point left,out Point right){
-            left=leftPaw;right=animal==null?MousePose(animationTime(),SystemParameters.ClientAreaAnimation).Tip:rightPaw;
+            left=leftPaw;
+            if(animal!=null){right=rightPaw;return;}
+            var mouse=MousePose(animationTime(),SystemParameters.ClientAreaAnimation);
+            if(mechanicalCharacter==null){right=mouse.Tip;return;}
+            var hand=MechanicalCharacter.MouseHand(2*pointer.X-1,mouse);
+            right=hand.Pad(mouse.Roll.Grip>0 ? 2 : Math.Max(0,mouse.ContactButton));
         }
         static SolidColorBrush ColorBrush(string hex) {
             var brush=(SolidColorBrush)new BrushConverter().ConvertFromString(hex); brush.Freeze(); return brush;
@@ -110,7 +117,7 @@ namespace Gerson.InputPet {
         }
         public void Configure(Preferences settings) {
             var template=settings.Template;
-            bool isAnimal=settings.Character!="工具箱";
+            bool isAnimal=Preferences.IsAnimal(settings.Character);
             petScale=settings.Independent?1:template.BoardWidth(isAnimal)/Layouts.All[0].BoardWidth(isAnimal);
             displayScale=settings.Width*petScale/SceneWidth;
             // Hit targets share the pet's local coordinates; the board keeps its requested screen width.
@@ -125,7 +132,8 @@ namespace Gerson.InputPet {
             bool changedSkin=skin!=settings.Character;
             if(changedSkin){
                 skin=settings.Character;
-                animal=skin=="工具箱"?null:new Animal(skin=="赤狐");
+                animal=Preferences.IsAnimal(skin)?new Animal(skin=="赤狐"):null;
+                mechanicalCharacter=skin=="收音机" || skin=="小相机"?new MechanicalCharacter(skin=="收音机"):null;
                 Height=HeightFor(skin);
                 RestartExpression(animationTime());
             }
@@ -237,12 +245,13 @@ namespace Gerson.InputPet {
             if(delta==0)return;
             Wake();lastMouseUse=lastMouseGaze=animationTime();
             wheel.Input(delta,horizontal,lastMouseUse);
+            if(mechanicalCharacter!=null)dial.Turn(Math.Max(-2,Math.Min(2,delta/120.0)),lastMouseUse);
             BoxInput(BoxGesture.Scrolling,lastMouseUse,Math.Sign(delta));
             InvalidateVisual();
         }
         MouseGrip.Pose MousePose(long now,bool animate){
             return grip.At(MouseCenter,now,animate,mouseScale,
-                animate?wheel.Finger(now):new MouseWheel.FingerPose());
+                animate?wheel.Finger(now):new MouseWheel.FingerPose{Grip=mechanicalCharacter!=null && wheel.Active(now)?1:0});
         }
         public void Buttons(int flags) {
             flags&=~0xC00;
@@ -275,7 +284,7 @@ namespace Gerson.InputPet {
             lastActivity=now;
         }
         void RestartExpression(long now) {
-            boxBehavior.Reset(now);
+            boxBehavior.Reset(now); dial.Reset();
             if(animal==null && (down.Count!=0 || mouseButtons!=0))boxBehavior.Input(BoxGesture.None,now,true);
             expression=settling=new Expression(); releaseAt=-1000;
             lastActivity=lastFrame=now;
@@ -331,10 +340,14 @@ namespace Gerson.InputPet {
             return next;
         }
         internal Expression CurrentExpression {get{return expression;}}
+        internal MechanicalMotion PartsAt(long time, bool animate) {
+            return animate ? expression.Parts.WithInput(dial.At(time),grip.PrimaryDepth(time)) : new MechanicalMotion();
+        }
         internal BoxGesture CurrentBoxGesture {get{return boxBehavior.CurrentGesture;}}
         public void Tick() {
             long time=animationTime();
             if(wheel.Active(time) || wheel.Active(lastFrame) || (animal==null && (grip.Animating(time) || grip.Animating(lastFrame))))InvalidateVisual();
+            if(mechanicalCharacter!=null && (dial.Turning(time) || dial.Turning(lastFrame)))InvalidateVisual();
             var next=NextExpression(time,SystemParameters.ClientAreaAnimation);
             double seconds=Math.Min(.25,Math.Max(0,time-lastFrame)/1000.0);lastFrame=time;
             ExpireStrikes(time);
@@ -348,7 +361,7 @@ namespace Gerson.InputPet {
                 headDip+=(Expression.TapResponse(time-lastTap)-headDip)*(1-Math.Exp(-seconds*18));
                 if(animal!=null || responding)InvalidateVisual();
             }
-            if(expression.Moving || next.Moving) {expression=next;InvalidateVisual();}
+            if(expression.Moving || next.Moving || (mechanicalCharacter!=null && (expression.Parts.Moving || next.Parts.Moving))) {expression=next;InvalidateVisual();}
             long now=clock.ElapsedMilliseconds;
 
             for(int i=0;i<3;i++)if(mouseFlash[i]!=0 && mouseFlash[i]<=now){mouseFlash[i]=0;InvalidateVisual();}
@@ -483,11 +496,17 @@ namespace Gerson.InputPet {
             // Start the next reach at this contact, keeping this frame at its exact landing point.
             if(moved){SelectReaches(now);InvalidateVisual();}
         }
+        void DrawClickRing(DrawingContext dc,int button,Point centre) {
+            Brush signal=button==1?ColorBrush("#479bce"):orange;
+            if(button==1)dc.PushTransform(new RotateTransform(MouseGrip.RightRingAngle,centre.X,centre.Y));
+            dc.DrawEllipse(null,new Pen(signal,1.3*mouseScale),centre,3.6*mouseScale,(button==1?3.6*MouseGrip.RightRingAspect:2.7)*mouseScale);
+            if(button==1)dc.Pop();
+        }
         protected override void OnRender(DrawingContext dc) {
             base.OnRender(dc);
             dc.PushTransform(new MatrixTransform(petScale,0,0,petScale,-canvasLeft*petScale,-canvasTop*petScale));
             bool animate=SystemParameters.ClientAreaAnimation;
-            bool box=skin=="工具箱";
+            bool box=animal==null;
             var pose=animate?expression:new Expression();
             if(animate){
                 pose.Gaze=Math.Max(-1,Math.Min(1,pose.Gaze+.92*eyeFollow.X));
@@ -497,7 +516,7 @@ namespace Gerson.InputPet {
             }
             var placement=Character.Placement(pose);
             placement.Translate(petCenterX-269,0);
-            Point l,r;VisibleFingertips(out l,out r);
+            Point l=leftPaw,r=rightPaw;
             var posture=box?Matrix.Identity:Animal.Posture(l,r,restLeft,restRight);
             if(!box){
                 posture.ScaleAt(animalScale,animalScale,Animal.Center,365);
@@ -525,25 +544,42 @@ namespace Gerson.InputPet {
             var leftWrist=palm.Transform(new Point(left.X+left.Width*.5,left.Y+left.Height*.12));
             long mouseTime=animationTime();
             var gripPose=MousePose(mouseTime,animate);
+            var keyHand = new MechanicalCharacter.HandPose();
+            var mouseHand = new MechanicalCharacter.MouseHandPose();
             if(box){
+                if(mechanicalCharacter!=null){
+                    placement=MechanicalCharacter.Placement(pose,petCenterX,l,restLeft);
+                    var parts=PartsAt(mouseTime,animate);
+                    mechanicalCharacter.Draw(dc,placement,pose,parts);
+                    var stroke=leftReach.Strike;
+                    double age=animate && stroke!=null && stroke.ContactAt>=0 ? mouseTime-stroke.ContactAt : -1;
+                    keyHand=MechanicalCharacter.KeyboardHand(l-restLeft,age);
+                    mouseHand=MechanicalCharacter.MouseHand(2*pointer.X-1,gripPose);
+                    mechanicalCharacter.Arm(dc,placement,true,keyHand.Wrist(l));
+                    mechanicalCharacter.Arm(dc,placement,false,mouseHand.Wrist);
+                }else{
                 character.Draw(dc,placement,pose);
                 Arm(dc,Character.Socket(placement,false),false,gripPose.Wrist);
                 Arm(dc,socket,true,leftWrist,upperReach,palm.Transform(new Vector(0,1)));
                 character.SocketLip(dc,placement,true);character.SocketLip(dc,placement,false);
+                }
             }
             dc.DrawImage(mouse,gripPose.Shell);
             wheel.Draw(dc,gripPose.Shell,mouseTime,animate,displayScale);
-            int contact=gripPose.ContactButton;
-            if(contact>=0 && (box || (r-gripPose.Tip).Length<3)){
-                var centre=gripPose.Button(contact);
-                Brush signal=contact==1?ColorBrush("#479bce"):orange;
-                if(contact==1)dc.PushTransform(new RotateTransform(MouseGrip.RightRingAngle,centre.X,centre.Y));
-                dc.DrawEllipse(null,new Pen(signal,1.3*mouseScale),centre,3.6*mouseScale,(contact==1?3.6*MouseGrip.RightRingAspect:2.7)*mouseScale);
-                if(contact==1)dc.Pop();
+            if(mechanicalCharacter!=null){
+                for(int button=0;button<3;button++) if(gripPose.Pressure(button)>=.999)
+                    DrawClickRing(dc,button,gripPose.Button(button));
+            }else if(gripPose.ContactButton>=0 && (box || (r-gripPose.Tip).Length<3)){
+                DrawClickRing(dc,gripPose.ContactButton,gripPose.Button(gripPose.ContactButton));
             }
             if(box){
+                if(mechanicalCharacter!=null){
+                    mechanicalCharacter.DrawMouseHand(dc,mouseHand);
+                    mechanicalCharacter.Hand(dc,l,keyHand);
+                }else{
                 dc.DrawImage(paw,gripPose.Hand);
                 dc.PushTransform(new MatrixTransform(palm));dc.DrawImage(paw,left);dc.Pop();
+                }
             }
             else{
                 animal.Foreleg(dc,true,l,posture,SystemParameters.ClientAreaAnimation?leftVelocity:new Vector());

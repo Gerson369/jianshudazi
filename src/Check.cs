@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -41,6 +41,7 @@ namespace Gerson.InputPet {
             CheckClaspShadow();
             CheckWheelStroke();
             CheckMouseGrip();
+            CheckMechanicalFingers();
             Expect(Expression.At(5060,0).Blink>.99 && Expression.At(9330,0).Blink>.99 &&
                 Expression.At(9635,0).Blink>.99 && Expression.At(9500,0).Blink==0,"intermittent double blink");
             Expect(Expression.TapResponse(75)>.99 && Expression.TapResponse(245)<0 &&
@@ -124,6 +125,13 @@ namespace Gerson.InputPet {
                 var fullSize=new Size(PetScene.SceneWidth,PetScene.HeightFor(skin));
                 scene.Measure(fullSize);scene.Arrange(new Rect(fullSize));scene.UpdateLayout();
                 var sample=new RenderTargetBitmap(268,(int)Math.Ceiling(268*fullSize.Height/fullSize.Width),96.0*268/PetScene.SceneWidth,96.0*268/PetScene.SceneWidth,PixelFormats.Pbgra32);
+                if(skin=="收音机" || skin=="小相机"){
+                    var zoom=new RenderTargetBitmap(PetScene.SceneWidth*4,PetScene.HeightFor(skin)*4,384,384,PixelFormats.Pbgra32);
+                    zoom.Render(scene);var capture=new PngBitmapEncoder();capture.Frames.Add(BitmapFrame.Create(zoom));
+                    using(var file=File.Create(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(imagePath)),skin+"-4x.png")))capture.Save(file);
+                    var selected=new Preferences{Character=skin};selected.Save(optionsPath);
+                    Expect(Preferences.Load(optionsPath).Character==skin,"new mechanical skin persists after restart");
+                }
                 sample.Render(scene);var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(sample));
                 using(var file=File.Create(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(imagePath)),skin+".png")))encoder.Save(file);
             }
@@ -336,6 +344,35 @@ namespace Gerson.InputPet {
             var small=new MouseWheel();small.Input(30,false,0);
             Expect(small.Finger(230).Turns==.25,"preserve fractional wheel travel");
         }
+        static void CheckMechanicalFingers(){
+            var grip=new MouseGrip();
+            var wheel=new MouseWheel();
+            var center=new Point(300,180);
+            foreach(double scale in new[]{.7,1.0,1.65})foreach(int button in new[]{0,1,2}){
+                grip.Reset();grip.Input(1<<(2*button),100);
+                var mouse=grip.At(center,165,true,scale);
+                var hand=MechanicalCharacter.MouseHand(.8,mouse);
+                for(int digit=0;digit<3;digit++){
+                    Expect((hand.Pad(digit)==mouse.Button(digit))==(digit==button),"selected fingertip matches toolbox button at each size");
+                    double reach=(hand.Pad(digit).Y-hand.Wrist.Y)/hand.Scale;
+                    Expect(digit==button ? Math.Abs(reach-30)<.001 : reach<24,"resting digits fold under the palm");
+                }
+                Expect(hand.Pad(0).X<hand.Pad(2).X && hand.Pad(2).X<hand.Pad(1).X,"left wheel right finger order");
+            }
+            foreach(bool sideways in new[]{false,true})foreach(int direction in new[]{1,-1}){
+                grip.Reset();wheel.Reset();grip.Input(5,0);wheel.Input(direction*120,sideways,200);
+                var motion=wheel.Finger(285);
+                var hand=MechanicalCharacter.MouseHand(-1,grip.At(center,285,true,1,motion));
+                Expect(hand.Pad(0)==hand.Mouse.Button(0) && hand.Pad(1)==hand.Mouse.Button(1),"side pads stay on toolbox targets during wheel stroke");
+                Expect(hand.Pad(2)==hand.Mouse.Button(2,motion.Offset),"centre pad follows the toolbox wheel track");
+                grip.Input(2,300);
+                hand=MechanicalCharacter.MouseHand(1,grip.At(center,450,true,1,wheel.Finger(450)));
+                Expect(hand.Weight(0)==0 && hand.Pad(0)!=hand.Mouse.Button(0) && hand.Pad(1)==hand.Mouse.Button(1),"one side can lift while the other stays down");
+                grip.Input(16,500);wheel.Input(direction*120,sideways,520);
+                var held=grip.At(center,605,true,1,wheel.Finger(605));
+                Expect(MechanicalCharacter.MouseHand(0,held).Pad(2)==held.Button(2),"held middle button stays centred during scrolling");
+            }
+        }
         static void CheckMouseGrip(){
             var grip=new MouseGrip();var center=new Point(486,235);
             for(int button=0;button<3;button++){
@@ -370,7 +407,13 @@ namespace Gerson.InputPet {
             grip.Reset();grip.Input(1,0);grip.Input(4,100);grip.Input(8,200);
             var left=grip.At(center,250,true);
             Expect(left.ContactButton==0 && left.Tip==left.Button(0),"releasing right retains held left");
-            grip.Reset();grip.Input(1,0);grip.Input(4,90);grip.Input(8,95);
+            grip.Reset();grip.Input(1,0);
+            var heldLeft=grip.At(center,90,true);
+            grip.Input(4,90);
+            var transfer=grip.At(center,90,true);
+            Expect(heldLeft.Tip==transfer.Tip && heldLeft.Shell==transfer.Shell
+                && heldLeft.SecondaryWeight==transfer.SecondaryWeight,"changing fingers has no one-frame jump");
+            grip.Input(8,95);
             Expect(grip.At(center,105,true).ContactButton==-1,"no contact ring in transit");
             var quick=grip.At(center,162,true);
             Expect(quick.ContactButton==1 && quick.Tip==quick.Button(1),"short right click lands with left held");
@@ -482,7 +525,7 @@ namespace Gerson.InputPet {
             Point homeL,homeR,l,r;
             scene.HandTargets(probe.Now,out homeL,out homeR);
             scene.MouseAt(.3,.4);scene.HandTargets(probe.Now,out l,out r);
-            if(skin=="工具箱"){
+            if(!Preferences.IsAnimal(skin)){
                 var parked=homeL;
                 Expect(l==parked && r==scene.MouseCenter,"archived toolbox rest pose");
                 scene.Key(0x1e,true);probe.Advance(80);scene.HandTargets(probe.Now,out l,out r);
@@ -517,7 +560,14 @@ namespace Gerson.InputPet {
             Preferences shown=null;
             var settings=new PetSettings(saved,p=>shown=p.Copy(),p=>{});
             var page=(Grid)settings.Content;
-            var families=(ComboBox)page.FindName("KeyboardFamily");
+            var families=(ListBox)page.FindName("KeyboardFamily");
+            var skins=(ListBox)page.FindName("Skins");
+            Expect((string)skins.SelectedValue==saved.Character,"open the saved skin in the icon picker");
+            foreach(string character in Preferences.Characters){
+                skins.SelectedValue=character;
+                Expect(shown!=null && shown.Character==character,"selecting a skin icon previews its character");
+            }
+            Expect(saved.Character=="赤狐","preview leaves the saved skin unchanged");
             var templates=(ComboBox)page.FindName("LayoutsList");
             Expect((string)families.SelectedItem=="Windows" && templates.SelectedItem==saved.Template,"legacy template opens in Windows list");
             foreach(var family in new[]{"macOS","Linux"}){

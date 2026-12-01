@@ -9,7 +9,7 @@
 #define BUDDY_DATA "/usr/share/jianshudazi"
 #endif
 #ifndef BUDDY_VERSION
-#define BUDDY_VERSION "1.2.11"
+#define BUDDY_VERSION "1.2.12"
 #endif
 
 typedef struct {
@@ -166,7 +166,7 @@ static GtkWidget *make_menu(Buddy *buddy) {
     gtk_widget_set_sensitive(title,FALSE);gtk_menu_shell_append(GTK_MENU_SHELL(menu),title);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), keyboard_menu(buddy));
     GSList *group=NULL;
-    const char *labels[]={"工具箱","赤狐","奶油熊"},*skins[]={"box","fox","bear"};
+    const char *labels[]={"工具箱","收音机","小相机","赤狐","奶油熊"},*skins[]={"box","radio","camera","fox","bear"};
     for (guint i=0;i<G_N_ELEMENTS(skins);i++) {
         GtkWidget *item=gtk_radio_menu_item_new_with_label(group,labels[i]);
         group=gtk_radio_menu_item_get_group(GTK_RADIO_MENU_ITEM(item));

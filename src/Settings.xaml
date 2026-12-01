@@ -29,8 +29,8 @@
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
-        <Border x:Name="row" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="5" Padding="4,3">
-          <Grid MinHeight="28">
+        <Border x:Name="row" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="5" Padding="4,2">
+          <Grid MinHeight="23">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True"/>
             <Border Grid.Column="1" x:Name="track" Width="36" Height="20" CornerRadius="10" VerticalAlignment="Center"
@@ -46,7 +46,68 @@
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
-    <Style TargetType="ComboBox"><Setter Property="MinHeight" Value="32"/><Setter Property="Padding" Value="8,4"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+    <Style x:Key="ChoiceList" TargetType="ListBox">
+      <Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="0"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+      <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled"/>
+      <Setter Property="KeyboardNavigation.TabNavigation" Value="Once"/>
+    </Style>
+    <Style x:Key="Choice" TargetType="ListBoxItem">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Foreground" Value="#344037"/>
+      <Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="4,3"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+        <Border x:Name="tile" CornerRadius="4" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border><ControlTemplate.Triggers>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="tile" Property="BorderBrush" Value="#AD601E"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#DFE7DC"/></Trigger>
+        <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="{StaticResource Accent}"/><Setter Property="Foreground" Value="White"/></Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="SkinChoice" TargetType="ListBoxItem" BasedOn="{StaticResource Choice}">
+      <Setter Property="Width" Value="44"/><Setter Property="Height" Value="44"/>
+      <Setter Property="Margin" Value="0,0,2,0"/><Setter Property="Padding" Value="0"/>
+      <Setter Property="Background" Value="#F0EFE6"/>
+      <Setter Property="ToolTip" Value="{Binding Label}"/><Setter Property="AutomationProperties.Name" Value="{Binding Label}"/>
+      <Style.Triggers>
+        <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#E1EADC"/><Setter Property="BorderBrush" Value="{StaticResource Accent}"/><Setter Property="BorderThickness" Value="2"/></Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Rail" TargetType="Border"><Setter Property="CornerRadius" Value="5"/><Setter Property="Padding" Value="2"/>
+      <Setter Property="Background" Value="#F1F1E9"/><Setter Property="BorderBrush" Value="#D2D4C8"/><Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style x:Key="Rule" TargetType="Border"><Setter Property="Height" Value="1"/><Setter Property="Background" Value="#D6D9CE"/><Setter Property="Margin" Value="0,8"/></Style>
+    <Style x:Key="FieldLabel" TargetType="Label"><Setter Property="Padding" Value="0"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+    <Style TargetType="ComboBox">
+      <Setter Property="MinHeight" Value="29"/><Setter Property="Padding" Value="9,3"/>
+      <Setter Property="Background" Value="#FFFDF8"/><Setter Property="BorderBrush" Value="#B8BEAF"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox"><Grid>
+        <ToggleButton Focusable="False" ClickMode="Press" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+          <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
+            <Border x:Name="box" Background="#FFFDF8" BorderBrush="#B8BEAF" BorderThickness="1" CornerRadius="4">
+              <Path Data="M 0 0 L 4 4 L 8 0" Stroke="#586250" StrokeThickness="1.4" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            </Border><ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="box" Property="BorderBrush" Value="#697B60"/></Trigger>
+              <Trigger Property="IsChecked" Value="True"><Setter TargetName="box" Property="BorderBrush" Value="#476044"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate></ToggleButton.Template>
+        </ToggleButton>
+        <ContentPresenter IsHitTestVisible="False" VerticalAlignment="Center" Margin="9,0,28,0" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"/>
+        <Border x:Name="focus" IsHitTestVisible="False" BorderThickness="1" CornerRadius="4"/>
+        <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" Focusable="False" AllowsTransparency="True">
+          <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="{TemplateBinding MaxDropDownHeight}" Background="#FFFDF8" BorderBrush="#B8BEAF" BorderThickness="1" CornerRadius="4" Padding="2">
+            <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
+          </Border>
+        </Popup>
+      </Grid><ControlTemplate.Triggers>
+        <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="focus" Property="BorderBrush" Value="#A8591E"/></Trigger>
+      </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
     <Style TargetType="Slider"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider">
       <Grid Margin="7,0" Height="24">
         <Border Height="4" Background="#CECEC1" CornerRadius="2" VerticalAlignment="Center"/>
@@ -59,43 +120,65 @@
       </ControlTemplate></Setter.Value></Setter><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="IsSnapToTickEnabled" Value="True"/><Setter Property="IsMoveToPointEnabled" Value="True"/><Setter Property="TickFrequency" Value="1"/><Setter Property="SmallChange" Value="1"/><Setter Property="MinHeight" Value="24"/></Style>
     <Style TargetType="TextBox"><Setter Property="Width" Value="49"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="TextAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="BorderBrush" Value="#CFD0C4"/><Setter Property="MinHeight" Value="28"/></Style>
   </Grid.Resources>
-  <Grid Background="{StaticResource Paper}" TextElement.Foreground="#293026" TextElement.FontSize="14" TextElement.FontFamily="Microsoft YaHei UI">
+  <Grid Background="{StaticResource Paper}" TextElement.Foreground="#29322B" TextElement.FontSize="13" TextElement.FontFamily="Microsoft YaHei UI" UseLayoutRounding="True">
     <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Margin="24,17,24,16">
-        <DockPanel Margin="0,0,0,12"><TextBlock Text="桌宠设置" FontSize="22" FontWeight="SemiBold"/><TextBlock Name="VersionText" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="#5F685A"/></DockPanel>
-        <Border Background="#EBEADF" CornerRadius="9" Height="164" Padding="7" ClipToBounds="True"><Viewbox Name="PetPreview" Stretch="Uniform" IsHitTestVisible="False"/></Border>
-        <Grid Margin="0,14,0,0">
-          <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
-          <StackPanel><Label Target="{Binding ElementName=Skins}" Content="桌宠形象" Padding="0,0,0,5"/><ComboBox Name="Skins" AutomationProperties.Name="桌宠形象"/></StackPanel>
-          <StackPanel Grid.Column="2"><Label Target="{Binding ElementName=KeyboardFamily}" Content="键盘平台" Padding="0,0,0,5"/><ComboBox Name="KeyboardFamily" AutomationProperties.Name="键盘平台"/></StackPanel>
+      <StackPanel Margin="14,10,14,8">
+        <Border Background="#E9EBDF" BorderBrush="#DDE0D3" BorderThickness="1" CornerRadius="7" Height="152" Padding="4" ClipToBounds="True">
+          <Viewbox Name="PetPreview" Stretch="Uniform" IsHitTestVisible="False"/>
+        </Border>
+        <Grid Margin="0,8,0,0">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="74"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <Label Content="桌宠形象" Target="{Binding ElementName=Skins}" Style="{StaticResource FieldLabel}"/>
+          <ListBox Name="Skins" Grid.Column="1" Style="{StaticResource ChoiceList}" ItemContainerStyle="{StaticResource SkinChoice}" SelectedValuePath="Name" HorizontalAlignment="Left" AutomationProperties.Name="桌宠形象">
+            <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+            <ListBox.ItemTemplate><DataTemplate>
+              <StackPanel VerticalAlignment="Center">
+                <Image Source="{Binding Portrait}" Width="32" Height="30" RenderOptions.BitmapScalingMode="HighQuality" Stretch="Uniform"/>
+                <TextBlock Text="半成品" HorizontalAlignment="Center" Foreground="#465540" FontSize="9" LineHeight="11" LineStackingStrategy="BlockLineHeight" Visibility="{Binding StatusVisibility}"/>
+              </StackPanel>
+            </DataTemplate></ListBox.ItemTemplate>
+          </ListBox>
+          <Label Grid.Row="1" Content="键盘平台" Target="{Binding ElementName=KeyboardFamily}" Style="{StaticResource FieldLabel}"/>
+          <Border Grid.Row="1" Grid.Column="1" Margin="0,6,0,0" Style="{StaticResource Rail}">
+            <ListBox Name="KeyboardFamily" Style="{StaticResource ChoiceList}" ItemContainerStyle="{StaticResource Choice}" AutomationProperties.Name="键盘平台">
+              <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+            </ListBox>
+          </Border>
+          <Label Grid.Row="2" Content="键盘模板" Target="{Binding ElementName=LayoutsList}" Style="{StaticResource FieldLabel}"/>
+          <DockPanel Grid.Row="2" Grid.Column="1" Margin="0,6,0,0">
+            <Button Name="ImportButton" DockPanel.Dock="Right" Content="导入模板…" FontSize="12" Padding="7,3" MinHeight="28" Margin="6,0,0,0"/>
+            <ComboBox Name="LayoutsList" MaxDropDownHeight="270" IsTextSearchEnabled="True" AutomationProperties.Name="键盘模板"/>
+          </DockPanel>
         </Grid>
-        <StackPanel Margin="0,8,0,0"><DockPanel><Button Name="ImportButton" DockPanel.Dock="Right" Content="导入模板…" MinHeight="0" FontSize="12" Padding="4,0" BorderBrush="Transparent" Foreground="#476044" Background="Transparent" HorizontalAlignment="Right"/><Label Target="{Binding ElementName=LayoutsList}" Content="键盘模板" Padding="0,0,0,5"/></DockPanel><ComboBox Name="LayoutsList" MaxDropDownHeight="310" IsTextSearchEnabled="True" AutomationProperties.Name="键盘模板"/></StackPanel>
-        <Border Height="1" Background="#D8DAD0" Margin="0,17,0,13"/>
-        <DockPanel><Border DockPanel.Dock="Right" Background="#EAECE4" CornerRadius="5" Padding="2"><StackPanel Orientation="Horizontal"><RadioButton Name="Standard" Content="标准联动" GroupName="size"/><RadioButton Name="Independent" Content="独立调节" GroupName="size"/></StackPanel></Border><TextBlock Text="尺寸" FontSize="16" VerticalAlignment="Center" FontWeight="SemiBold"/></DockPanel>
-        <TextBlock Name="ModeHint" TextWrapping="Wrap" Foreground="#586252" Margin="0,6,0,6" FontSize="12"/>
-        <Grid>
-          <Grid.ColumnDefinitions><ColumnDefinition Width="79"/><ColumnDefinition Width="*"/><ColumnDefinition Width="60"/><ColumnDefinition Width="19"/></Grid.ColumnDefinitions>
-          <Grid.RowDefinitions><RowDefinition Height="38"/><RowDefinition Height="38"/></Grid.RowDefinitions>
+        <Border Style="{StaticResource Rule}"/>
+        <DockPanel>
+          <Border DockPanel.Dock="Right" Style="{StaticResource Rail}"><StackPanel Orientation="Horizontal">
+            <RadioButton Name="Standard" Content="标准联动" GroupName="size" ToolTip="桌宠随键盘宽度等比例缩放。"/>
+            <RadioButton Name="Independent" Content="独立调节" GroupName="size" ToolTip="分别调整桌宠和键盘的宽度。"/>
+          </StackPanel></Border>
+          <TextBlock Text="尺寸" FontSize="15" VerticalAlignment="Center" FontWeight="SemiBold"/>
+        </DockPanel>
+        <Grid Margin="0,3,0,0">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="74"/><ColumnDefinition Width="*"/><ColumnDefinition Width="60"/><ColumnDefinition Width="18"/></Grid.ColumnDefinitions>
+          <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition Height="32"/></Grid.RowDefinitions>
           <TextBlock VerticalAlignment="Center" Text="桌宠宽度"/><Slider Name="PetWidth" Grid.Column="1" Minimum="120" Maximum="800" AutomationProperties.Name="桌宠宽度"/>
           <TextBox Name="PetNumber" Grid.Column="2" AutomationProperties.Name="桌宠宽度数值"/><TextBlock Grid.Column="3" VerticalAlignment="Center" Text="px"/>
           <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="键盘宽度"/><Slider Name="BoardWidth" Grid.Row="1" Grid.Column="1" Minimum="1" Maximum="800" AutomationProperties.Name="键盘宽度"/>
           <TextBox Name="BoardNumber" Grid.Row="1" Grid.Column="2" AutomationProperties.Name="键盘宽度数值"/><TextBlock Grid.Row="1" Grid.Column="3" VerticalAlignment="Center" Text="px"/>
         </Grid>
-        <StackPanel Name="Presets" Orientation="Horizontal" Margin="0,5,0,0"><TextBlock Text="桌宠预设" Foreground="#586252" VerticalAlignment="Center" Width="79" FontSize="12"/></StackPanel>
-        <Border Height="1" Background="#D8DAD0" Margin="0,13,0,5"/>
+        <StackPanel Name="Presets" Orientation="Horizontal" Margin="0,3,0,0"><TextBlock Text="桌宠预设" VerticalAlignment="Center" Width="74"/></StackPanel>
+        <Border Style="{StaticResource Rule}" Margin="0,8,0,3"/>
         <CheckBox Name="StartWithWindows" Content="开机自动启动" Style="{StaticResource StartupSwitch}"
-                  Margin="-5,0,-5,0" AutomationProperties.Name="开机自动启动"
-                  AutomationProperties.HelpText="登录 Windows 后自动打开键鼠搭子。"/>
-        <CheckBox Name="AutoUpdate" Content="自动更新" Style="{StaticResource StartupSwitch}" Margin="-5,0,-5,0"
-                  AutomationProperties.Name="自动更新" ToolTip="发现正式新版时自动下载，校验后重启桌宠。" />
+                  Margin="-4,0,-4,0" AutomationProperties.Name="开机自动启动" AutomationProperties.HelpText="登录 Windows 后自动打开键鼠搭子。"/>
+        <CheckBox Name="AutoUpdate" Content="自动更新" Style="{StaticResource StartupSwitch}" Margin="-4,0,-4,0"
+                  AutomationProperties.Name="自动更新" ToolTip="发现正式新版时自动下载，校验后重启桌宠。"/>
       </StackPanel>
     </ScrollViewer>
-    <Border Grid.Row="1" BorderBrush="#D8DAD0" BorderThickness="0,1,0,0" Padding="24,10"><DockPanel>
-      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><Button Name="CancelButton" IsCancel="True" Content="取消" MinWidth="72"/><Button Name="SaveButton" IsDefault="True" Content="保存" MinWidth="78" Margin="8,0,0,0" Foreground="White" Background="{StaticResource Accent}" BorderBrush="{StaticResource Accent}"/></StackPanel>
+    <Border Grid.Row="1" BorderBrush="#D8DAD0" BorderThickness="0,1,0,0" Padding="14,8"><DockPanel>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><Button Name="CancelButton" IsCancel="True" Content="取消" MinWidth="66"/><Button Name="SaveButton" IsDefault="True" Content="保存" MinWidth="72" Margin="7,0,0,0" Foreground="White" Background="{StaticResource Accent}" BorderBrush="{StaticResource Accent}"/></StackPanel>
       <TextBlock Name="Status" VerticalAlignment="Center" Foreground="#953C2C" TextWrapping="Wrap" Margin="0,0,7,0"/>
     </DockPanel></Border>
   </Grid>
 </Grid>
-
-

@@ -27,7 +27,7 @@ const scene = mountScene(canvas, {
 window.keyBuddy = {setKeyboardTemplate: scene.setKeyboardTemplate};
 window.buddyInput = event => {
   if (event?.kind === 'skin') {
-    if (!['box', 'fox', 'bear'].includes(event.skin)) return false;
+    if (!['box', 'radio', 'camera', 'fox', 'bear'].includes(event.skin)) return false;
     scene.setSkin(event.skin);
     return true;
   }

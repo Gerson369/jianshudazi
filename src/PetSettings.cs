@@ -14,7 +14,8 @@ namespace Gerson.InputPet {
         readonly Preferences draft;
         readonly Action<Preferences> preview;
         readonly Grid page;
-        readonly ComboBox families,layouts;
+        readonly ListBox families;
+        readonly ComboBox layouts;
         readonly Slider petWidth,boardWidth;
         readonly TextBox petNumber,boardNumber;
         readonly RadioButton independent;
@@ -29,11 +30,12 @@ namespace Gerson.InputPet {
             using(var s=assembly.GetManifestResourceStream("Settings.xaml"))page=(Grid)XamlReader.Load(s);
             using(var s=assembly.GetManifestResourceStream("pet.ico"))
                 Icon=BitmapFrame.Create(s,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
-            Content=page;Title=AppInfo.Name+" · 桌宠设置";
-            Width=Math.Min(550,SystemParameters.WorkArea.Width);Height=Math.Min(662,SystemParameters.WorkArea.Height);
-            MinWidth=Math.Min(370,Width);MinHeight=Math.Min(340,Height);
+            Content=page;Title=AppInfo.Name+" · 桌宠设置   v"+AppInfo.Version;
+            Width=Math.Min(500,SystemParameters.WorkArea.Width);
+            MaxHeight=SystemParameters.WorkArea.Height;
+            MinWidth=Math.Min(370,Width);MinHeight=Math.Min(320,MaxHeight);
+            SizeToContent=SizeToContent.Height;
             WindowStartupLocation=WindowStartupLocation.CenterScreen;Topmost=true;
-            Get<TextBlock>("VersionText").Text="v"+AppInfo.Version;
             sample.VerticalAlignment=VerticalAlignment.Bottom;
             previewArea.Children.Add(sample);
             Get<Viewbox>("PetPreview").Child=previewArea;
@@ -42,8 +44,15 @@ namespace Gerson.InputPet {
             startWithWindows.IsChecked=draft.StartWithWindows;
             var autoUpdate=Get<CheckBox>("AutoUpdate");
             autoUpdate.IsChecked=draft.AutoUpdate;
-            var skins=Get<ComboBox>("Skins");skins.ItemsSource=Preferences.Characters;skins.SelectedItem=draft.Character;
-            families=Get<ComboBox>("KeyboardFamily");families.ItemsSource=Layouts.Families;
+            var skins=Get<ListBox>("Skins");
+            var atlas=PetScene.Asset("skin-icons");
+            skins.ItemsSource=Preferences.Characters.Select((name,index)=>new {
+                Name=name, Portrait=SkinIcon(atlas,index),
+                Label=Preferences.IsAnimal(name)?name+"（半成品）":name,
+                StatusVisibility=Preferences.IsAnimal(name)?Visibility.Visible:Visibility.Collapsed
+            }).ToArray();
+            skins.SelectedValue=draft.Character;
+            families=Get<ListBox>("KeyboardFamily");families.ItemsSource=Layouts.Families;
             families.SelectedItem=draft.Template.Family;
             layouts=Get<ComboBox>("LayoutsList");
             ShowLayouts();
@@ -53,7 +62,7 @@ namespace Gerson.InputPet {
             var standard=Get<RadioButton>("Standard");
             (draft.Independent?independent:standard).IsChecked=true;
             Refresh(false);
-            skins.SelectionChanged+=(s,e)=>{draft.Character=(string)skins.SelectedItem;Refresh(true);};
+            skins.SelectionChanged+=(s,e)=>{if(skins.SelectedIndex>=0){draft.Character=Preferences.Characters[skins.SelectedIndex];Refresh(true);}};
             families.SelectionChanged+=(s,e)=>ShowLayouts();
             layouts.SelectionChanged+=(s,e)=>{var choice=layouts.SelectedItem as LayoutChoice;if(choice!=null){draft.Layout=choice.Name;Refresh(true);}};
             standard.Checked+=(s,e)=>{draft.Independent=false;Refresh(true);};
@@ -75,6 +84,11 @@ namespace Gerson.InputPet {
                 try{save(draft.Copy());DialogResult=true;}catch(Exception ex){status.Text="保存失败："+ex.Message;}
             };
         }
+        // The five 64 px tiles are arranged in Preferences.Characters order.
+        static BitmapSource SkinIcon(BitmapSource atlas,int index){
+            var icon=new CroppedBitmap(atlas,new Int32Rect(64*index,0,64,64));
+            icon.Freeze();return icon;
+        }
         T Get<T>(string name) where T:FrameworkElement{return (T)page.FindName(name);}
         void BindNumber(TextBox field,Slider slider){
             field.GotKeyboardFocus+=(s,e)=>field.SelectAll();
@@ -94,7 +108,6 @@ namespace Gerson.InputPet {
                 petWidth.Value=draft.Width;boardWidth.Value=draft.DisplayedBoardWidth;
                 petNumber.Text=((int)petWidth.Value).ToString();boardNumber.Text=((int)boardWidth.Value).ToString();
                 boardWidth.IsEnabled=boardNumber.IsEnabled=draft.Independent;
-                Get<TextBlock>("ModeHint").Text=draft.Independent?"分别调整桌宠和键盘的宽度。":"桌宠和键盘联动。切换到窄键盘时，形象也会等比例缩小。";
                 status.Text="";
                 sample.Configure(draft);sample.Reset();
                 previewArea.MinHeight=sample.PreviewHeight;

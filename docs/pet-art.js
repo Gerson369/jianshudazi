@@ -1,6 +1,8 @@
 import { createHingedLid } from './box-hinge.js?rev=f9ccc373';
 import { boxHardware, sampleLidAction } from './box-motion.js?rev=a288908d';
 
+import { drawMechanical, drawMechanicalHands } from './mechanical.js?rev=a72f29a4';
+
 const clamp = (value, min = 0, max = 1) => Math.max(min, Math.min(max, value));
 const point = (x, y) => ({ x, y });
 const radians = deg => deg * Math.PI / 180;
@@ -18,7 +20,7 @@ function pulse(t, start, duration) {
 
 function expression(s) {
   const move = !s.reduced;
-  if (s.skin === 'box' && s.boxBehavior) {
+  if (['box', 'radio', 'camera'].includes(s.skin) && s.boxBehavior) {
     const a = s.boxBehavior;
     const hardware = move ? sampleLidAction(a.lidTime, a.interruptedAt) : sampleLidAction(-1);
     return {...hardware, handle: clamp(hardware.handle + (move ? a.handle : 0)),
@@ -90,15 +92,25 @@ function boxLayers(body, parts) {
   return { fixed, lid:splitCover("destination-in"), mount, tongue, underside, mountShade };
 }
 
-export async function loadArt(assetUrl = file => new URL('./art/' + file, import.meta.url).href) {
-  const entries = await Promise.all(["body", "characters", "mouse", "paw", "box-motion"].map(async name => {
-    const image = new Image();
-    image.src = assetUrl(name + ".webp");
-    await image.decode();
-    return [name, image];
-  }));
-  const art = Object.fromEntries(entries);
-  art.box = boxLayers(art.body, art["box-motion"]);
+export async function loadArt(assetUrl = file => new URL('./art/' + file, import.meta.url).href, preloadRobots = false) {
+  const art = {};
+  const pending = new Map();
+  function load(name, extension) {
+    if (!pending.has(name)) {
+      const image = new Image();
+      image.src = assetUrl(name + extension);
+      pending.set(name, image.decode().then(() => { art[name] = image; }).catch(error => {
+        pending.delete(name);
+        throw error;
+      }));
+    }
+    return pending.get(name);
+  }
+  art.prepareSkin = skin => Promise.all([skin, 'shoulder-hardware', 'mechanical-body-parts'].map(name => load(name, '.png')));
+  const base = ['body', 'characters', 'mouse', 'paw', 'box-motion'].map(name => load(name, '.webp'));
+  if (preloadRobots) base.push(art.prepareSkin('radio'), art.prepareSkin('camera'));
+  await Promise.all(base);
+  art.box = boxLayers(art.body, art['box-motion']);
   art.drawHingedLid = createHingedLid(art.box,art.body,drawRockingHandle);
   return art;
 }
@@ -350,6 +362,9 @@ function transform(c,m) { c.transform(m.a,m.b,m.c,m.d,m.e,m.f); }
 
 export function drawPet(c,art,s) {
   const e=expression(s);
+  if (s.skin === 'radio' || s.skin === 'camera') {
+    drawMechanical(c, art, s, e, s.hardwareMotion); return;
+  }
   if(s.skin==="box"){
     const m=boxMatrix(s,e);
     c.save(); transform(c,m); boxBody(c,art,e);c.restore();
@@ -360,6 +375,9 @@ export function drawPet(c,art,s) {
 }
 
 export function drawPaws(c,art,s) {
+  if (s.skin === 'radio' || s.skin === 'camera') {
+    drawMechanicalHands(c, art, s); return;
+  }
   if(s.skin==="box"){
     for(const left of [false,true]) {
       c.save();transform(c,boxPalm(s,left));c.drawImage(art.paw,-19.1,-51.8,40,52);c.restore();

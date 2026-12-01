@@ -58,7 +58,7 @@ final class Companion: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         let drag=Handle(frame:root.bounds);drag.autoresizingMask=[.width,.height];root.addSubview(drag)
         drag.menu = menu
         panel.contentView=root
-        if !["box","fox","bear"].contains(skin) { skin="box" }
+        if !["box","radio","camera","fox","bear"].contains(skin) { skin="box" }
         rebuildMenu()
         if !checking {
             status=NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
@@ -200,7 +200,7 @@ final class Companion: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         menu.addItem(makeKeyboardMenu())
         item(visible ? "隐藏桌宠":"显示桌宠",#selector(toggleVisible))
         item(paused ? "继续键鼠联动":"暂停键鼠联动",#selector(togglePause))
-        for (id,name) in [("box","工具箱"),("fox","赤狐（半成品）"),("bear","奶油熊（半成品）")] {
+        for (id,name) in [("box","工具箱"),("radio","收音机"),("camera","小相机"),("fox","赤狐（半成品）"),("bear","奶油熊（半成品）")] {
             let row=item(name,#selector(selectSkin(_:)));row.representedObject=id;row.state=(id==skin ? .on:.off)
         }
         menu.addItem(.separator());item("退出",#selector(quit))

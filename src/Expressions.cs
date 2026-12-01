@@ -6,6 +6,7 @@ using System.Windows.Media.Imaging;
 namespace Gerson.InputPet {
     struct Expression {
         public double Blink, Gaze, GazeDown, Turn, Lift, Lid, Latch, Handle;
+        public MechanicalMotion Parts;
         static double Pulse(long t,long start,long length) {
             if(t<=start || t>=start+length) return 0;
             return Math.Pow(Math.Sin(Math.PI*(t-start)/length),2);

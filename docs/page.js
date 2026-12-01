@@ -1,4 +1,4 @@
-import { mountScene } from './scene.js?rev=5aa73a78';
+import { mountScene } from './scene.js?rev=10e0b9dc';
 
 import { refreshDownloadCount } from './downloads.js?rev=d63eb606';
 
@@ -24,20 +24,34 @@ const skins = [...studio.querySelectorAll('[data-skin]')];
 const expand = document.querySelector('#expand');
 const skinNote = document.querySelector('#skin-note');
 const skinNotes = {
+  radio: '滚动鼠标给收音机调频。歇一会儿，看看天线怎样收起、伸直，再轻轻晃回来。',
+  camera: '滚动鼠标转动机顶拨轮，按住鼠标左键看快门下沉，松开后回弹。',
   box: '左手敲键，右手握鼠标。让工具箱歇一会儿，看看它的提手。',
   fox: '赤狐会用两只爪子打字。动一动鼠标，右爪就会移过去。',
   bear: '奶油熊的两只爪子会跟着按键。边打字边动鼠标时，它会低头看键盘。'
 };
 let scene;
-let skin = 'box';
+let selection = 0;
 
 for (const button of skins) {
-  button.addEventListener('click', event => {
-    skin = button.dataset.skin;
-    skinNote.textContent = skinNotes[skin];
-    for (const item of skins) item.setAttribute('aria-pressed', String(item === button));
-    scene?.setSkin(skin);
-    if (event.detail > 0) canvas.focus({preventScroll:true});
+  button.addEventListener('click', async event => {
+    if (!scene) return;
+    const request = ++selection;
+    const skin = button.dataset.skin;
+    for (const item of skins) item.removeAttribute('aria-busy');
+    button.setAttribute('aria-busy', 'true');
+    const name = button.getAttribute('aria-label');
+    skinNote.textContent = '正在准备' + name + '…';
+    try {
+      if (!await scene.setSkin(skin) || request !== selection) return;
+      for (const item of skins) item.setAttribute('aria-pressed', String(item === button));
+      skinNote.textContent = skinNotes[skin];
+      if (event.detail && document.activeElement === button) canvas.focus({preventScroll:true});
+    } catch {
+      if (request === selection) skinNote.textContent = name + '暂时加载失败，点击图标可以重试。';
+    } finally {
+      if (request === selection) button.removeAttribute('aria-busy');
+    }
   });
 }
 // The fallback is used when the host does not grant native fullscreen.
@@ -82,7 +96,6 @@ document.addEventListener('keydown', e => {
 try {
   scene = mountScene(canvas,{onStatus: text => { status.textContent = text || '等待输入'; }});
   await scene.ready;
-  scene.setSkin(skin);
   studio.classList.add('ready');
 } catch {
   status.textContent = '互动加载失败，请刷新重试';
