@@ -33,7 +33,9 @@ namespace Gerson.InputPet {
                 return 1;
 #else
                 var resumed=new UpdateInstall(target,Guid.ParseExact(args[1],"N"));
-                File.WriteAllText(Path.Combine(Path.GetDirectoryName(target),"restarted.txt"),AppInfo.Version);
+                string folder=Path.GetDirectoryName(target);
+                File.WriteAllText(Path.Combine(folder,"restart-status.txt"),resumed.RestoredPrevious?"restored":"updated");
+                File.WriteAllText(Path.Combine(folder,"restarted.txt"),AppInfo.Version);
                 resumed.Ready();
                 for(int i=0;i<100 && Directory.Exists(resumed.DirectoryPath);i++)Thread.Sleep(100);
                 return 0;
@@ -49,6 +51,7 @@ namespace Gerson.InputPet {
                 update.Extract(args[0],install.Next);
                 File.Copy(target,install.Helper);
                 install.Begin();
+                if(args.Length>2 && args[2]=="--tamper-staged")File.AppendAllText(install.Next,"modified");
             }catch(InvalidDataException){install.Clean();return 4;}
             return 0;
         }

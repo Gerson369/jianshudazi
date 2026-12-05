@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 env:
-  KEYBUDDY_VERSION: '1.2.12'
+  KEYBUDDY_VERSION: '1.2.13'
 
 jobs:
   windows:

@@ -9,7 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 namespace Gerson.InputPet {
-    sealed class PetScene : FrameworkElement {
+    sealed partial class PetScene : FrameworkElement {
         public const int SceneWidth=552, SceneHeight=302;
         Dictionary<int,Cap> caps;
         List<Cap> keycaps;
@@ -47,6 +47,7 @@ namespace Gerson.InputPet {
         public static int HeightFor(string character){return Preferences.IsAnimal(character)?Animal.Height:SceneHeight;}
         bool showLetters=true;
         readonly HashSet<int> down=new HashSet<int>();
+        bool heldKeyChord;
 
         readonly Stopwatch clock=Stopwatch.StartNew();
         DrawingGroup board;
@@ -84,10 +85,18 @@ namespace Gerson.InputPet {
             }
         }
         internal bool IsPressed(int id){return down.Contains(id);}
+        bool PressPhysicalKey(int id){
+            if(down.Count==0)heldKeyChord=false;
+            bool first=down.Add(id);
+            heldKeyChord|=down.Count>1;
+            return first;
+        }
         public bool Lit(int id){
+            if(octopusKeys!=null)return octopusKeys.Lit(id);
             foreach(var stroke in strikes)if(stroke.Key==id && stroke.ContactAt>=0)return true;
             return false;
         }
+        internal bool KeycapLit(int id){return AnimatedKeycaps && (Modifier(id) || heldKeyChord)?down.Contains(id):Lit(id);}
         internal Point KeyContactPoint(int id){return KeyCenter(caps[id]);}
         internal void VisibleFingertips(out Point left,out Point right){
             left=leftPaw;
@@ -134,6 +143,8 @@ namespace Gerson.InputPet {
                 skin=settings.Character;
                 animal=Preferences.IsAnimal(skin)?new Animal(skin=="赤狐"):null;
                 mechanicalCharacter=skin=="收音机" || skin=="小相机"?new MechanicalCharacter(skin=="收音机"):null;
+                ConfigureOctopus(Preferences.OctopusArms(skin));
+                controlAltRecovery.Reset();
                 Height=HeightFor(skin);
                 RestartExpression(animationTime());
             }
@@ -148,7 +159,7 @@ namespace Gerson.InputPet {
             }
             board.Freeze();
             var footprint=BoardBounds;
-            petCenterX=footprint.Left+footprint.Width*.5+Math.Min(51,footprint.Width*.12);
+            petCenterX=footprint.Left+footprint.Width*.5+(octopus==null?Math.Min(51,footprint.Width*.12):0);
             mouseTravel=Math.Min(22,footprint.Width*.06);
             restLeft=isAnimal?HomeKey(0x21,bounds,.32):new Point(Math.Max(footprint.Left,petCenterX-134),190);
             restRight=isAnimal?HomeKey(0x24,bounds,.60):MouseCenter;
@@ -156,15 +167,31 @@ namespace Gerson.InputPet {
             leftReach.Strike=rightReach.Strike=null;
             strikes.RemoveAll(s=>!down.Contains(s.Key) || !caps.ContainsKey(s.Key));
             foreach(var strike in strikes)strike.ContactAt=-1;
-            double bodyMargin=isAnimal?185:130;
-            canvasLeft=Math.Floor(Math.Min(footprint.Left,Math.Min(restLeft.X-14,petCenterX-bodyMargin))-5);
-            double rightEdge=Math.Max(petCenterX+bodyMargin,footprint.Right+8+mouseTravel+44*mouseScale);
-            Width=Math.Ceiling((rightEdge+5-canvasLeft)*petScale);
-            double mouseBottom=footprint.Top+footprint.Height*.54+16+20*mouseScale;
-            canvasTop=Math.Floor(Math.Min(350*(1-animalScale),footprint.Top-20));
-            Height=Math.Ceiling(petScale*(Math.Max(HeightFor(skin),Math.Max(footprint.Bottom+3,mouseBottom))-canvasTop));
+            UpdateViewport(footprint);
+            if(octopus!=null)SetOctopusLayout();
+            floatingKeys.Clear();
             InvalidateVisual();
         }
+        void UpdateViewport(Rect footprint){
+            double bodyMargin=animal!=null?185:130;
+            double left=Math.Min(footprint.Left,Math.Min(restLeft.X-14,petCenterX-bodyMargin))-5;
+            double right=Math.Max(petCenterX+bodyMargin,footprint.Right+8+mouseTravel+44*mouseScale)+5;
+            double top=Math.Min(350*(1-animalScale),footprint.Top-20);
+            double mouseBottom=footprint.Top+footprint.Height*.54+16+20*mouseScale;
+            double bottom=Math.Max(HeightFor(skin),Math.Max(footprint.Bottom+3,mouseBottom));
+            if(octopus!=null){
+                Point head=OctopusBaseCentre(footprint);
+                left=Math.Min(left,head.X-137);
+                right=Math.Max(right,head.X+137);
+                top=Math.Min(top,head.Y-OctopusWidth/2-30);
+                bottom=Math.Max(bottom,head.Y+111);
+            }
+            canvasLeft=Math.Floor(left);
+            canvasTop=Math.Floor(top);
+            Width=Math.Ceiling((right-canvasLeft)*petScale);
+            Height=Math.Ceiling((bottom-canvasTop)*petScale);
+        }
+
         Point OnDesk(Point p){
             return animal==null?p:new Point(218+(p.X-218)*(1+(p.Y-boardCenterY)/boardScale*.00085),p.Y);
         }
@@ -208,10 +235,15 @@ namespace Gerson.InputPet {
         public void Key(int id,bool pressed) {
             Wake();
             if(!caps.ContainsKey(id) && (pressed || !down.Contains(id)))return;
+            if(!pressed && AnimatedKeycaps && Modifier(id))ReleaseFloatingKey(id,animationTime());
+            if(octopus!=null){OctopusKey(id,pressed);return;}
             if(pressed) {
                 long now=animationTime();
-                bool first=down.Add(id);
-                if(first)gazeKey=id;
+                bool first=PressPhysicalKey(id);
+                if(first){
+                    gazeKey=id;
+                    if(AnimatedKeycaps && Modifier(id))FloatKey(id,KeyContactPoint(id),now);
+                }
                 keyboardGazeUntil=now+TypingGraceMs;
                 if(first || !strikes.Exists(s=>s.Key==id))BeginStrike(id,now);
                 lastTap=now;
@@ -242,29 +274,41 @@ namespace Gerson.InputPet {
             SelectReaches(now);
         }
         public void ScrollWheel(int delta,bool horizontal){
-            if(delta==0)return;
+            if(delta==0 || octopusDragging)return;
             Wake();lastMouseUse=lastMouseGaze=animationTime();
             wheel.Input(delta,horizontal,lastMouseUse);
+            if(octopus!=null)OctopusMouse(lastMouseUse);
             if(mechanicalCharacter!=null)dial.Turn(Math.Max(-2,Math.Min(2,delta/120.0)),lastMouseUse);
             BoxInput(BoxGesture.Scrolling,lastMouseUse,Math.Sign(delta));
             InvalidateVisual();
         }
         MouseGrip.Pose MousePose(long now,bool animate){
             return grip.At(MouseCenter,now,animate,mouseScale,
-                animate?wheel.Finger(now):new MouseWheel.FingerPose{Grip=mechanicalCharacter!=null && wheel.Active(now)?1:0});
+                animate?wheel.Finger(now):new MouseWheel.FingerPose{Grip=(mechanicalCharacter!=null || octopus!=null) && wheel.Active(now)?1:0});
         }
         public void Buttons(int flags) {
             flags&=~0xC00;
-            if(flags==0)return;
+            if(flags==0 || octopusDragging)return;
             grip.Input(flags,animationTime());
             Wake();
-            if((flags & 21)!=0)lastMouseUse=lastTap=animationTime();
+            bool mouseDown=(flags&21)!=0;
+            bool mouseReleased=(flags&42)!=0 && mouseButtons!=0;
+            if(mouseDown){
+                lastMouseUse=lastTap=animationTime();
+                if(octopus!=null)OctopusMouse(lastMouseUse);
+            }
             if((flags & 63)!=0)lastMouseGaze=animationTime();
             for(int i=0;i<3;i++) {
                 if((flags & (1<<(i*2)))!=0) {mouseButtons |= 1<<i; mouseFlash[i]=clock.ElapsedMilliseconds+150;}
                 if((flags & (2<<(i*2)))!=0) mouseButtons &= ~(1<<i);
             }
-            BoxInput((flags & 21)!=0?BoxGesture.Clicking:BoxGesture.None,animationTime());
+            if(octopus!=null && (mouseDown || mouseReleased)){
+                long now=animationTime();
+                if(mouseReleased && mouseButtons==0 && !mouseDown)
+                    OctopusMouseReleased(now);
+                TickOctopus(now,SystemParameters.ClientAreaAnimation);
+            }
+            BoxInput(mouseDown?BoxGesture.Clicking:BoxGesture.None,animationTime());
             InvalidateVisual();
         }
         static double Clamp(double n) {return Math.Max(0,Math.Min(1,n));}
@@ -273,6 +317,7 @@ namespace Gerson.InputPet {
             if(next==pointer){receivedPointer=true;return;}
             if(receivedPointer){
                 lastMouseUse=lastMouseGaze=animationTime();
+                if(octopus!=null)OctopusMouse(lastMouseUse);
                 BoxInput(BoxGesture.Tracking,lastMouseUse);
             }
             receivedPointer=true;
@@ -296,11 +341,14 @@ namespace Gerson.InputPet {
         }
         public void Reset() {
             Wake();
-            down.Clear();strikes.Clear();leftReach.Strike=rightReach.Strike=null;mouseButtons=0;lastMouseUse=-5000;receivedPointer=false;
+            down.Clear();heldKeyChord=false;strikes.Clear();leftReach.Strike=rightReach.Strike=null;mouseButtons=0;lastMouseUse=-5000;receivedPointer=false;
             leftPaw=restLeft;rightPaw=restRight;leftVelocity=rightVelocity=new Vector();
             Array.Clear(mouseFlash,0,3); InvalidateVisual();
             grip.Reset();wheel.Reset();eyeFollow=new Vector();headFollow=headDip=0;lastTap=-1000;
             gazeKey=-1;keyboardGazeUntil=0;lastMouseGaze=-1;
+            if(octopus!=null)ResetOctopus(animationTime());
+            floatingKeys.Clear();
+            controlAltRecovery.Reset();
             RestartExpression(animationTime());
         }
         internal Vector GazeTarget(long time){
@@ -310,10 +358,15 @@ namespace Gerson.InputPet {
             Cap cap;
             Point target;
             if(watchingMouse)target=MouseCenter;
-            else if(caps.TryGetValue(gazeKey,out cap))target=KeyCenter(cap);
+            else if(octopus!=null){
+                if(!octopusAttention.TryTarget(out target) &&
+                    !(octopusAttention.LooksAtFloatingKey(time) && TryGetFloatingGaze(time,out target)))
+                    return new Vector();
+            }else if(caps.TryGetValue(gazeKey,out cap))target=KeyCenter(cap);
             else return new Vector();
             double eyeHeight=animal==null?130:365+(172-365)*animalScale;
-            var direction=target-new Point(petCenterX,eyeHeight);
+            Point eyes=octopus==null?new Point(petCenterX,eyeHeight):OctopusBaseCentre(BoardBounds)-new Vector(0,8);
+            var direction=target-eyes;
             if(direction.LengthSquared<1)return new Vector();
             direction.Normalize();
             return direction;
@@ -346,6 +399,8 @@ namespace Gerson.InputPet {
         internal BoxGesture CurrentBoxGesture {get{return boxBehavior.CurrentGesture;}}
         public void Tick() {
             long time=animationTime();
+            if(octopus!=null)TickOctopus(time,SystemParameters.ClientAreaAnimation);
+            if(AdvanceFloatingKeys(time))InvalidateVisual();
             if(wheel.Active(time) || wheel.Active(lastFrame) || (animal==null && (grip.Animating(time) || grip.Animating(lastFrame))))InvalidateVisual();
             if(mechanicalCharacter!=null && (dial.Turning(time) || dial.Turning(lastFrame)))InvalidateVisual();
             var next=NextExpression(time,SystemParameters.ClientAreaAnimation);
@@ -481,7 +536,10 @@ namespace Gerson.InputPet {
             if(progress<1)next.Y-=Math.Min(6,caps[strike.Key].Rect.Height*.42)*Math.Sin(Math.PI*progress);
             else next=target;
             bool contact=progress>=1 && strike.ContactAt<0;
-            if(contact)strike.ContactAt=now;
+            if(contact){
+                strike.ContactAt=now;
+                if(skin=="工具箱" && !Modifier(strike.Key))FloatKey(strike.Key,target,now);
+            }
             bool moved=next!=hand;
             velocity=seconds>0 && progress<1?(next-hand)/seconds:new Vector();hand=next;
             return moved || contact;
@@ -502,10 +560,30 @@ namespace Gerson.InputPet {
             dc.DrawEllipse(null,new Pen(signal,1.3*mouseScale),centre,3.6*mouseScale,(button==1?3.6*MouseGrip.RightRingAspect:2.7)*mouseScale);
             if(button==1)dc.Pop();
         }
+        void DrawKeyboard(DrawingContext dc){
+            dc.DrawDrawing(board);
+            if(strikes.Count==0 && (octopusKeys==null || (octopusKeys.ContactCount==0 && down.Count==0)))return;
+            foreach(var cap in keycaps){
+                if(KeycapLit(cap.Id))DrawCap(dc,cap,true);
+                else if(Modifier(cap.Id) && IsPressed(cap.Id))DrawModifierHold(dc,cap);
+            }
+        }
+        void DrawMouseShell(DrawingContext dc,MouseGrip.Pose pose,long now,bool animate){
+            dc.DrawImage(mouse,pose.Shell);
+            wheel.Draw(dc,pose.Shell,now,animate,displayScale);
+        }
         protected override void OnRender(DrawingContext dc) {
             base.OnRender(dc);
             dc.PushTransform(new MatrixTransform(petScale,0,0,petScale,-canvasLeft*petScale,-canvasTop*petScale));
             bool animate=SystemParameters.ClientAreaAnimation;
+            if(octopus!=null){
+                DrawKeyboard(dc);
+                long now=animationTime();
+                DrawOctopus(dc,now,animate);
+                DrawFloatingKeys(dc,now,animate);
+                dc.Pop();
+                return;
+            }
             bool box=animal==null;
             var pose=animate?expression:new Expression();
             if(animate){
@@ -533,11 +611,7 @@ namespace Gerson.InputPet {
             }else{
                 animal.Draw(dc,pose,animate?animationTime():0,animate?headDip:0,posture);
             }
-            dc.DrawDrawing(board);
-            if(strikes.Count>0)foreach(var cap in keycaps){
-                if(Lit(cap.Id))DrawCap(dc,cap,true);
-                else if(Modifier(cap.Id) && IsPressed(cap.Id))DrawModifierHold(dc,cap);
-            }
+            DrawKeyboard(dc);
             var left=new Rect(l.X-24*52.5/110,l.Y-32*148.5/149,24,32);
             var socket=Character.Socket(placement,true);
             var palm=KeyboardPalm(l,socket,upperReach);
@@ -564,8 +638,7 @@ namespace Gerson.InputPet {
                 character.SocketLip(dc,placement,true);character.SocketLip(dc,placement,false);
                 }
             }
-            dc.DrawImage(mouse,gripPose.Shell);
-            wheel.Draw(dc,gripPose.Shell,mouseTime,animate,displayScale);
+            DrawMouseShell(dc,gripPose,mouseTime,animate);
             if(mechanicalCharacter!=null){
                 for(int button=0;button<3;button++) if(gripPose.Pressure(button)>=.999)
                     DrawClickRing(dc,button,gripPose.Button(button));
@@ -585,6 +658,7 @@ namespace Gerson.InputPet {
                 animal.Foreleg(dc,true,l,posture,SystemParameters.ClientAreaAnimation?leftVelocity:new Vector());
                 animal.Foreleg(dc,false,r,posture,SystemParameters.ClientAreaAnimation?rightVelocity:new Vector());
             }
+            if(skin=="工具箱")DrawFloatingKeys(dc,mouseTime,animate);
             dc.Pop();
         }
     }

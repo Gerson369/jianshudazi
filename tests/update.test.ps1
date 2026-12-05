@@ -17,12 +17,15 @@ try {
     & $original --changed-target $changed
     if($LASTEXITCODE){throw '安装前变动的便携程序未保留'}
     Write-Output 'changed-target OK'
-    foreach($case in @('normal','corrupt','wrong-host','prerelease','older','broken')){
+    foreach($case in @('normal','corrupt','wrong-host','prerelease','older','broken','changed-stage')){
         $dir=Join-Path $stage $case
         $payload=Join-Path $dir 'source'
         New-Item -ItemType Directory -Path $payload | Out-Null
         $target=Join-Path $dir '桌宠 便携版.exe'
         Copy-Item -LiteralPath $original -Destination $target
+        $sidecar=Join-Path $dir 'portable-settings.json'
+        $settings='{"skin":"octopus-eight"}'
+        [IO.File]::WriteAllText($sidecar,$settings)
         $definitions=if($case -eq 'broken'){'NEW;BROKEN'}else{'NEW'}
         Build-Fixture (Join-Path $payload '键鼠搭子.exe') $definitions
         $zip=Join-Path $dir 'package.zip'
@@ -36,9 +39,12 @@ try {
         $manifest=@{tag_name=$tag;draft=$false;prerelease=($case -eq 'prerelease');assets=@(@{name=$assetName;size=(Get-Item $zip).Length;digest="sha256:$hash";browser_download_url=$url})}
         $meta=Join-Path $dir 'release.json'
         [IO.File]::WriteAllText($meta,($manifest | ConvertTo-Json -Depth 3))
-        $p=Start-Process -FilePath $target -ArgumentList @(('"' + $zip + '"'),('"' + $meta + '"')) -PassThru -Wait -WindowStyle Hidden
+        $fixtureArgs=@(('"' + $zip + '"'),('"' + $meta + '"'))
+        if($case -eq 'changed-stage'){$fixtureArgs+='--tamper-staged'}
+        $p=Start-Process -FilePath $target -ArgumentList $fixtureArgs -PassThru -Wait -WindowStyle Hidden
+        $restartStatus=Join-Path $dir 'restart-status.txt'
         if($case -in @('wrong-host','corrupt','prerelease','older')){
-            if($p.ExitCode -eq 0 -or (Get-FileHash $target).Hash -ne (Get-FileHash $original).Hash){throw "未能拒绝 $case"}
+            if($p.ExitCode -eq 0 -or (Test-Path -LiteralPath $restartStatus) -or (Get-FileHash $target).Hash -ne (Get-FileHash $original).Hash){throw "未能拒绝 $case"}
         }else{
             if($p.ExitCode){throw "未能准备更新 $case"}
             $marker=Join-Path $dir 'restarted.txt'
@@ -47,9 +53,13 @@ try {
                 if((Test-Path -LiteralPath $marker) -and $staged.Count -eq 0){break}
                 Start-Sleep -Milliseconds 100
             }
-            $expected=if($case -eq 'broken'){'1.0.0'}else{'2.0.0'}
-            if($staged.Count -or [IO.File]::ReadAllText($marker) -ne $expected -or (Get-Item $target).VersionInfo.ProductVersion -ne $expected){throw "重启结果异常 $case"}
+            $restored=$case -in @('broken','changed-stage')
+            $expectedVersion=if($restored){'1.0.0'}else{'2.0.0'}
+            $expectedStatus=if($restored){'restored'}else{'updated'}
+            if($staged.Count -or [IO.File]::ReadAllText($marker) -ne $expectedVersion -or (Get-Item $target).VersionInfo.ProductVersion -ne $expectedVersion){throw "重启版本异常 $case"}
+            if([IO.File]::ReadAllText($restartStatus) -ne $expectedStatus){throw "重启状态异常 $case"}
         }
+        if([IO.File]::ReadAllText($sidecar) -ne $settings){throw "便携版设置被修改 $case"}
         Write-Output "$case OK"
     }
 }finally{

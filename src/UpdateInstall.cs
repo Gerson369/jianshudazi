@@ -15,6 +15,8 @@ namespace Gerson.InputPet {
         internal string Next {get{return Path.Combine(DirectoryPath,"next.exe");}}
         internal string Helper {get{return Path.Combine(DirectoryPath,"apply.exe");}}
         string Backup {get{return Path.Combine(DirectoryPath,"previous.exe");}}
+        string RestoreMarker {get{return Path.Combine(DirectoryPath,"restored-previous");}}
+        internal bool RestoredPrevious {get{return File.Exists(RestoreMarker);}}
         string ReadyName {get{return @"Local\JianShuDaZi.Updated."+id.ToString("N");}}
         internal UpdateInstall(string target,Guid id){
             Target=Path.GetFullPath(target);this.id=id;
@@ -91,10 +93,16 @@ namespace Gerson.InputPet {
                     File.Replace(Backup,Target,null);
                 }
                 if(File.Exists(Target) && ReleaseUpdate.Hash(Target)==oldHash){
+                    MarkRestoredPrevious();
                     using(Start(Target,restart)){}
                 }
                 return 1;
             }
+        }
+        void MarkRestoredPrevious(){
+            try{File.WriteAllText(RestoreMarker,String.Empty);}
+            catch(IOException error){Trace.WriteLine(error);}
+            catch(UnauthorizedAccessException error){Trace.WriteLine(error);}
         }
         internal void Ready(){
             EventWaitHandle signal;
@@ -114,6 +122,7 @@ namespace Gerson.InputPet {
             File.Delete(Next);
             File.Delete(Path.Combine(DirectoryPath,"package.zip"));
             File.Delete(Backup);
+            File.Delete(RestoreMarker);
             Directory.Delete(DirectoryPath);
         }
     }

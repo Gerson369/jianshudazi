@@ -25,7 +25,9 @@ namespace Gerson.InputPet {
             return 100-(int)Math.Round(16*progress);
         }
         public string Character="工具箱", Layout="Gerson 108";
-        public static readonly string[] Characters={"工具箱","收音机","小相机","赤狐","奶油熊"};
+        public const string Octopus="机械八爪鱼";
+        public static readonly string[] Characters={"工具箱","收音机","小相机","赤狐","奶油熊",Octopus};
+        public static int OctopusArms(string character){return character==Octopus?8:0;}
         public static bool IsAnimal(string character){return character=="赤狐" || character=="奶油熊";}
         public static readonly string Folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Gerson","InputPet");
         public static Preferences Load(string file) {
@@ -41,6 +43,7 @@ namespace Gerson.InputPet {
                 if(int.TryParse((string)e.Attribute("width"),out value))p.Width=Math.Max(120,Math.Min(800,value));
                 if(int.TryParse((string)e.Attribute("keyboard"),out value))p.KeyboardPercent=Math.Max(50,Math.Min(100,value));
                 var character=(string)e.Attribute("character");
+                if(character=="机械六爪")character=Octopus;
                 if(Array.IndexOf(Characters,character)>=0)p.Character=character;
                 p.Layout=(string)e.Attribute("layout")??p.Layout;
                 string mode=(string)e.Attribute("sizeMode");

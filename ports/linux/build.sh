@@ -2,7 +2,7 @@
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 out=${1:-"$here/dist"}
-version=${KEYBUDDY_VERSION:-1.2.12}
+version=${KEYBUDDY_VERSION:-1.2.13}
 dpkg --validate-version "$version"
 [[ $(dpkg --print-architecture) == amd64 ]] || { echo 'Build on amd64.' >&2; exit 2; }
 [[ -s "$here/../web/stage.html" ]] || { echo 'Build ports/web/stage.html first.' >&2; exit 2; }

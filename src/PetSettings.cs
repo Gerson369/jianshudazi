@@ -47,7 +47,7 @@ namespace Gerson.InputPet {
             var skins=Get<ListBox>("Skins");
             var atlas=PetScene.Asset("skin-icons");
             skins.ItemsSource=Preferences.Characters.Select((name,index)=>new {
-                Name=name, Portrait=SkinIcon(atlas,index),
+                Name=name, Portrait=Preferences.OctopusArms(name)>0?PetScene.Asset("octopus"):SkinIcon(atlas,index),
                 Label=Preferences.IsAnimal(name)?name+"（半成品）":name,
                 StatusVisibility=Preferences.IsAnimal(name)?Visibility.Visible:Visibility.Collapsed
             }).ToArray();

@@ -7,8 +7,21 @@ namespace Gerson.InputPet {
         [StructLayout(LayoutKind.Sequential)] struct Device {public ushort Page,Usage;public uint Flags;public IntPtr Target;}
         [DllImport("user32.dll",SetLastError=true)] static extern bool RegisterRawInputDevices(Device[] devices,uint count,uint size);
         [DllImport("user32.dll")] static extern uint GetRawInputData(IntPtr input,uint cmd,IntPtr buffer,ref uint bytes,uint header);
+        [DllImport("wtsapi32.dll")] static extern bool WTSRegisterSessionNotification(IntPtr window,uint flags);
+        [DllImport("wtsapi32.dll")] static extern bool WTSUnRegisterSessionNotification(IntPtr window);
         [StructLayout(LayoutKind.Sequential)] public struct PixelPoint {public int X,Y;}
+
+        internal static bool WatchSession(IntPtr window){return WTSRegisterSessionNotification(window,0);}
+        internal static void UnwatchSession(IntPtr window){WTSUnRegisterSessionNotification(window);}
         [DllImport("user32.dll")] public static extern bool GetCursorPos(out PixelPoint point);
+        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+
+        internal static ControlAltKeys ReadControlAlt(){
+            var keys=ControlAltKeys.None;
+            for(int i=0;i<ControlAltRecovery.ScanIds.Length;i++)
+                if(GetAsyncKeyState(0xa2+i)<0)keys|=(ControlAltKeys)(1<<i);
+            return keys;
+        }
 
         public static void Subscribe(IntPtr target,bool enabled) {
             var devices=new[]{new Device{Page=1,Usage=6,Flags=enabled?0x100u:1u,Target=enabled?target:IntPtr.Zero},
@@ -23,9 +36,12 @@ namespace Gerson.InputPet {
         }
         internal static void Decode(IntPtr buffer,int offset,PetScene scene) {
             if(Marshal.ReadInt32(buffer)==1) {
-                int flags=Marshal.ReadInt16(buffer,offset+2);
-                int id=Keyboard.PhysicalId((ushort)Marshal.ReadInt16(buffer,offset),flags,(ushort)Marshal.ReadInt16(buffer,offset+6));
-                scene.Key(id,(flags & 1)==0);
+                int flags=(ushort)Marshal.ReadInt16(buffer,offset+2);
+                int scan=(ushort)Marshal.ReadInt16(buffer,offset);
+                int id=Keyboard.PhysicalId(scan,flags,(ushort)Marshal.ReadInt16(buffer,offset+6));
+                bool pressed=(flags & 1)==0;
+                scene.ObserveControlAltPacket(scan,id,pressed);
+                scene.Key(id,pressed);
             } else if(Marshal.ReadInt32(buffer)==0) {
                 const int verticalWheel=0x0400,horizontalWheel=0x0800;
                 int flags=(ushort)Marshal.ReadInt16(buffer,offset+4);

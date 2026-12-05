@@ -47,7 +47,7 @@ namespace Gerson.InputPet {
             }
         }
         public static int PhysicalId(int scan,int flags,int virtualKey) {
-            if(virtualKey==255 || scan==0xff) return -1;
+            if(virtualKey==255 || scan==0xff || scan==ControlAltRecovery.AltGrControlScan) return -1;
             if(virtualKey==0xb7) return 0x121;
             if(virtualKey==0xad) return 0x120;
             if(virtualKey==0xae) return 0x12e;
@@ -56,6 +56,9 @@ namespace Gerson.InputPet {
             if(virtualKey==0x2c) return 0x137;
             if(virtualKey==0x90) return 0x45;
             if((flags & 4)!=0) return -1;
+            if(virtualKey>=0xa2 && virtualKey<=0xa5)return ControlAltRecovery.ScanIds[virtualKey-0xa2];
+            if(scan==0 && (virtualKey==0x11 || virtualKey==0x12))
+                scan=virtualKey==0x11?0x1d:0x38;
             return scan+((flags & 2)!=0 ? 0x100 : 0);
         }
     }

@@ -6,7 +6,7 @@
 
 **[打开在线体验](https://gerson369.github.io/jianshudazi/)**
 
-**[下载 v1.2.12 · Windows x64](https://github.com/Gerson369/jianshudazi/releases/download/v1.2.12/JianShuDaZi-v1.2.12-windows-x64.zip)** · [安装 macOS / Linux 桌面版](https://gerson369.github.io/jianshudazi/#install-desktop) · [版本记录](CHANGELOG.md)
+**[下载 v1.2.13 · Windows x64](https://github.com/Gerson369/jianshudazi/releases/download/v1.2.13/JianShuDaZi-v1.2.13-windows-x64.zip)** · [安装 macOS / Linux 桌面版](https://gerson369.github.io/jianshudazi/#install-desktop) · [版本记录](CHANGELOG.md)
 
 **形象**　工具箱会松扣开盖，收音机会伸缩天线，小相机会按快门。三个机械搭子都能跟着你敲键、点鼠标。赤狐和奶油熊作为「半成品」提供试用。
 
@@ -34,10 +34,10 @@
 curl -fsSL https://gerson369.github.io/jianshudazi/install.sh | sh
 ```
 
-| 系统 | 使用说明 | 直接下载 v1.2.12 |
+| 系统 | 使用说明 | 直接下载 v1.2.13 |
 | --- | --- | --- |
-| macOS 13.5 及以上，Intel 或 Apple 芯片 | 应用未经 Apple 公证。首次打开若被系统拦截，核对来源后，可在「系统设置 → 隐私与安全性」批准打开；在「输入监控」允许键鼠搭子后，重新打开应用。 | [macOS 通用 ZIP](https://github.com/Gerson369/jianshudazi/releases/download/v1.2.12/JianShuDaZi-macOS-universal.zip) |
-| Ubuntu 22.04 及以上或 Debian 12，amd64 | 使用 X11 桌面会话。Wayland 用户请注销，在登录界面选择 Xorg 或 X11 会话。 | [Linux DEB](https://github.com/Gerson369/jianshudazi/releases/download/v1.2.12/JianShuDaZi-linux-amd64.deb) |
+| macOS 13.5 及以上，Intel 或 Apple 芯片 | 应用未经 Apple 公证。首次打开若被系统拦截，核对来源后，可在「系统设置 → 隐私与安全性」批准打开；在「输入监控」允许键鼠搭子后，重新打开应用。 | [macOS 通用 ZIP](https://github.com/Gerson369/jianshudazi/releases/download/v1.2.13/JianShuDaZi-macOS-universal.zip) |
+| Ubuntu 22.04 及以上或 Debian 12，amd64 | 使用 X11 桌面会话。Wayland 用户请注销，在登录界面选择 Xorg 或 X11 会话。 | [Linux DEB](https://github.com/Gerson369/jianshudazi/releases/download/v1.2.13/JianShuDaZi-linux-amd64.deb) |
 
 ## 直播与隐私
 
@@ -47,7 +47,7 @@ curl -fsSL https://gerson369.github.io/jianshudazi/install.sh | sh
 
 ## 软件更新
 
-从 Windows v1.2.10 起，桌宠默认会检查正式版，下载并校验新版本后在原位置更新、重开。右键托盘图标可以「检查更新」；在「桌宠设置」里可以关闭自动更新。使用 v1.2.9 或更早版本的用户，请先从托盘退出，再用本页的免安装包替换原程序一次。
+从 Windows v1.2.10 起，桌宠默认会检查正式版。右键托盘图标可以「检查更新」，v1.2.13 起同一菜单项会显示检查、下载和更新结果。新版通过校验后，便携版会在可写的目录里替换当前运行的程序，并从原位置重开。可以在「桌宠设置」里关闭自动更新。使用 v1.2.9 或更早版本的用户，请先从托盘退出，再用本页的免安装包替换原程序一次。
 
 ## 版本记录
 

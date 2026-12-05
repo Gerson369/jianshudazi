@@ -9,36 +9,55 @@ namespace Gerson.InputPet {
     sealed class TrayMenu : Forms.ContextMenuStrip {
         enum Glyph { Settings, Eye, Pause, Play, Refresh, Power }
 
-        readonly Forms.ToolStripMenuItem visibility, pause;
+        readonly Forms.ToolStripMenuItem visibility, pause, showArms, update;
         readonly Font menuFont, headingFont, versionFont;
         readonly Bitmap logo;
         float scale=1;
+        bool keepUpdateMenuOpen;
 
-        public TrayMenu(Action settings,Action toggle,Action setPaused,Action checkUpdate,Action exit){
+        public TrayMenu(Action settings,Action toggle,Action setPaused,Action showcase,Action checkUpdate,Action exit){
             menuFont=new Font("Microsoft YaHei UI",9.5f);
             headingFont=new Font(menuFont.FontFamily,10,FontStyle.Bold);
             versionFont=new Font(menuFont.FontFamily,8.5f);
             using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("body.png"))
             using(var source=new Bitmap(stream))logo=new Bitmap(source,112,91);
-            Font=menuFont;ShowImageMargin=false;ShowCheckMargin=false;
+            Font=menuFont;ShowImageMargin=false;ShowCheckMargin=false;ShowItemToolTips=true;
             Renderer=new Rows(this);
             Items.Add(new Forms.ToolStripLabel(AppInfo.Name){Font=headingFont,AccessibleName=AppInfo.DisplayName});
             Items.Add(new Forms.ToolStripSeparator());
             AddAction("桌宠设置…",Glyph.Settings,settings);
             visibility=AddAction("隐藏桌宠",Glyph.Eye,toggle);
             pause=AddAction("暂停键鼠联动",Glyph.Pause,setPaused);
+            showArms=AddAction("展示八爪",Glyph.Play,showcase);
+            showArms.Visible=false;
             Items.Add(new Forms.ToolStripSeparator());
-            AddAction("检查更新…",Glyph.Refresh,checkUpdate);
+            update=AddAction("检查更新…",Glyph.Refresh,checkUpdate);
             AddAction("退出",Glyph.Power,exit);
         }
         Forms.ToolStripMenuItem AddAction(string text,Glyph glyph,Action action){
             var item=new Forms.ToolStripMenuItem(text){Tag=glyph,AccessibleName=text};
             item.Click+=(s,e)=>action();Items.Add(item);return item;
         }
-        public void SetState(bool shown,bool paused){
+        public void SetState(bool shown,bool paused,bool hasOctopus){
             visibility.AccessibleName=visibility.Text=shown?"隐藏桌宠":"显示桌宠";
             pause.AccessibleName=pause.Text=paused?"继续键鼠联动":"暂停键鼠联动";
             pause.Tag=paused?Glyph.Play:Glyph.Pause;
+            showArms.Available=hasOctopus;
+            showArms.Enabled=shown && !paused;
+        }
+        internal void SetUpdateStatus(string text,bool busy,string detail=null){
+            update.AccessibleName=update.Text=text;
+            update.AccessibleDescription=update.ToolTipText=detail;
+            update.Enabled=!busy;
+        }
+        protected override void OnItemClicked(Forms.ToolStripItemClickedEventArgs e){
+            keepUpdateMenuOpen=e.ClickedItem==update;
+            try{base.OnItemClicked(e);}
+            finally{keepUpdateMenuOpen=false;}
+        }
+        protected override void OnClosing(Forms.ToolStripDropDownClosingEventArgs e){
+            if(keepUpdateMenuOpen && e.CloseReason==Forms.ToolStripDropDownCloseReason.ItemClicked)e.Cancel=true;
+            base.OnClosing(e);
         }
         int Px(int units){return (int)Math.Round(units*scale);}
         protected override void OnOpening(CancelEventArgs e){

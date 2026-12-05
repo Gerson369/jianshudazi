@@ -9,7 +9,7 @@
 #define BUDDY_DATA "/usr/share/jianshudazi"
 #endif
 #ifndef BUDDY_VERSION
-#define BUDDY_VERSION "1.2.12"
+#define BUDDY_VERSION "1.2.13"
 #endif
 
 typedef struct {
