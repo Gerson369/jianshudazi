@@ -736,11 +736,20 @@ namespace Gerson.InputPet {
             ProcessDragFrame(window);
             IntPtr keyboardHandle=new WindowInteropHelper(window).Handle;
             var source=HwndSource.FromHwnd(keyboardHandle);
+            Rect startupWindow=ReadNativeWindowBounds(keyboardHandle);
+            Point startupCentre=HeadScreenCenter(scene);
+            var work=System.Windows.Forms.Screen.FromHandle(keyboardHandle).WorkingArea;
+            // Run free movement from the monitor interior so the taskbar and snap zones cannot affect it.
+            int testLeft=(int)Math.Round(startupWindow.Left+work.Left+work.Width*.57-startupCentre.X);
+            int testTop=(int)Math.Round(startupWindow.Top+work.Top+work.Height*.55-startupCentre.Y);
+            Expect(OctopusDragPreview.PlaceWindow(keyboardHandle,testLeft,testTop,
+                (int)startupWindow.Width,(int)startupWindow.Height),"position the drag fixture inside one work area");
+            ProcessDragFrame(window);
+
             Rect keyboardWindow=ReadNativeWindowBounds(keyboardHandle);
             Point keyboardAnchor=scene.PointToScreen(scene.KeyboardAnchorInScene);
             Rect board=scene.RenderedBoardBounds;
             Point centre=HeadScreenCenter(scene);
-            var work=System.Windows.Forms.Screen.FromHandle(keyboardHandle).WorkingArea;
             var dpi=source.CompositionTarget.TransformToDevice;
             Rect head=scene.OctopusHeadInScene;
             Vector radius=(scene.PointToScreen(head.BottomRight)-scene.PointToScreen(head.TopLeft))*.5;
@@ -781,6 +790,10 @@ namespace Gerson.InputPet {
                 Expect(previewBounds.Width<keyboardWindow.Width && previewBounds.Height<keyboardWindow.Height,
                     "the preview is head-sized and never covers the keyboard viewport");
 
+                Rect frozenHead=scene.OctopusHeadInScene;
+                Point headStart=scene.PointToScreen(frozenHead.TopLeft);
+                Point headEnd=scene.PointToScreen(frozenHead.BottomRight);
+                Point dragCentre=headStart+(headEnd-headStart)*.5;
                 var directions=new[]{new Vector(-leftTravel,0),new Vector(0,-upTravel),new Vector(-leftTravel,-upTravel)};
                 var waypoints=new List<Vector>{new Vector()};
                 foreach(Vector direction in directions){
@@ -794,8 +807,11 @@ namespace Gerson.InputPet {
                     ProcessDragFrame(window);
                     Rect moved=ReadNativeWindowBounds(preview);
                     drop=WindowCentre(moved);
-                    Expect((drop-frozenCentre-direction).Length<1.1 && moved.Size==previewBounds.Size,
-                        "the held head follows each left, up and diagonal pointer step at constant native size");
+                    Point expected=dragCentre+direction;
+                    Expect((drop-expected).Length<.72 && moved.Size==previewBounds.Size,
+                        "the held head follows each left, up and diagonal pointer step at constant native size"+
+                        ": expected centre "+expected+", native centre "+drop+
+                        ", expected size "+previewBounds.Size+", native size "+moved.Size+", work area "+work);
                     Expect(ReadNativeWindowBounds(keyboardHandle)==keyboardWindow && scene.RenderedBoardBounds==board &&
                         scene.PointToScreen(scene.KeyboardAnchorInScene)==keyboardAnchor && geometryMessages==0,
                         "the keyboard window never moves or resizes during a held drag, even between layout frames");
