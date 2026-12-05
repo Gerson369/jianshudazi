@@ -1,9 +1,10 @@
-import {updatePoint, modifierKey, contactHoldMs, typingTarget, advanceTip} from './key-contact.js?rev=549a3e2f';
+import {updatePoint, modifierKey, contactHoldMs, typingTarget, advanceTip} from './key-contact.js?rev=f1853671';
 import {keyboardHand, mouseHand} from './mechanical-pose.js?rev=9a1f53fa';
 import {bodyMotion, createTuningDial} from './mechanical-motion.js?rev=a1f194fe';
 import {createBoxBehavior} from './box-behavior.js?rev=74f4e858';
 import {readKeyboardTemplates,center,hitKey,keyboardPlate,drawKey} from './keyboard.js?rev=c1f470ce';
-import {loadArt,drawPet,drawPaws} from './pet-art.js?rev=89c1a674';
+import {createOctopus,drawOctopus} from './octopus.js?rev=4001347f';
+import {loadArt,drawPet,drawPaws} from './pet-art.js?rev=a98fb641';
 
 import {buttonPoints, mouseSurfacePoint, clickDepth, createMouseContact} from './mouse-contact.js?rev=c47396a1';
 
@@ -81,6 +82,8 @@ export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeI
   const sessionSeed = seed ?? crypto.getRandomValues(new Uint32Array(1))[0];
   const dial = createTuningDial();
   const mouseContact = createMouseContact();
+  const octopus = createOctopus();
+  let octopusDrag=null;
   const behavior = createBoxBehavior(sessionSeed, performance.now());
   let behaviorTimer = 0, timerDue = Infinity;
   const ctx=canvas.getContext('2d');
@@ -151,6 +154,7 @@ export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeI
     let side=pos.x<325?'left':'right';
     if(now-lastTap<245 && lastSide===side && !Array.from(strikes.values()).some(s=>s.side!==side && s.sources.size))side=side==='left'?'right':'left';
     wake(now);
+    if(skin==='octopus')octopus.tap(now);
     strikes.set(code,{cap,pos,side,sources:new Set([source]),order:++sequence,began:now,contactAt:null,end:Infinity});
     lastSide=side;lastTap=now;keyUntil=now+400;boxInput('typing',now);report('键盘输入');
   }
@@ -197,13 +201,18 @@ export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeI
     if (!stroke?.sources.delete(source) || stroke.sources.size) return;
     lastActivity = now;
     stroke.held = false;
-    stroke.end = Math.max(now, stroke.since + 95);
+    stroke.end = Math.max(now, stroke.since + (skin==='octopus'?140:95));
     boxInput(null,now);
   }
   function reset(settle = false){
     const now = performance.now();
     if (settle) wake(now);
     else { wakeIdle = 0; wokeAt = -Infinity; }
+    const draggedPointer=octopusDrag?.pointer;
+    octopusDrag=null;
+    if(draggedPointer!==undefined && canvas.hasPointerCapture(draggedPointer))
+      canvas.releasePointerCapture(draggedPointer);
+    octopus.reset();
     strikes.clear();buttons.clear();mouseContact.reset();touches.clear();roll=null;keyUntil=lastTap=lastMouse=-Infinity;
     if (!settle) skinChanged = true;
     if (settle) boxInput(null,now); else restartBehavior(now);
@@ -229,6 +238,12 @@ export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeI
 
   const observe={capture:true,passive:true};
   listenInput(window,'pointermove',e=>{
+    if(octopusDrag?.pointer===e.pointerId){
+      const pos=stagePoint(e);
+      octopus.place(pos.x+octopusDrag.dx,pos.y+octopusDrag.dy);
+      lastActivity=performance.now();
+      return;
+    }
     if(e.pointerType==='mouse'){
       moveMouse(e);
       syncMouseButtons(e.pointerId,e.buttons,performance.now());
@@ -238,17 +253,25 @@ export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeI
     if(e.button<0||e.button>2)return;
     const now=performance.now(),onCanvas=e.target===canvas;
     if(onCanvas)canvas.focus({preventScroll:true});
+    const pos=onCanvas && stagePoint(e);
+    if(skin==='octopus' && !octopusDrag && e.button===0 && pos && octopus.hitTest(pos.x,pos.y)){
+      const head=octopus.position();
+      octopusDrag={pointer:e.pointerId,dx:head.x-pos.x,dy:head.y-pos.y};
+      canvas.setPointerCapture(e.pointerId);
+      lastActivity=now;report('拖动八爪鱼');
+      return;
+    }
     if(e.pointerType==='mouse'){
       moveMouse(e);syncMouseButtons(e.pointerId,e.buttons,now);
       return;
     }
-    const pos=onCanvas && stagePoint(e);
     const key=pos && hitKey(pos.x,pos.y,keys);
     if(key){touches.set(e.pointerId,key.code);press(key.code,e.pointerId,now);}
     else{touches.set(e.pointerId,'mouse');moveMouse(e);pressMouse(0,e.pointerId,now);}
     if(onCanvas)canvas.setPointerCapture(e.pointerId);
   },observe);
   function endPointer(e){
+    if(octopusDrag?.pointer===e.pointerId){octopusDrag=null;lastActivity=performance.now();return;}
     const source=touches.get(e.pointerId),now=performance.now();
     if(source==='mouse')releaseMouse(0,e.pointerId,now);
     else if(source)release(source,e.pointerId,now);
@@ -257,7 +280,7 @@ export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeI
   }
   listenInput(window,'pointerup',endPointer,observe);
   listenInput(window,'pointercancel',endPointer,observe);
-  listenInput(canvas,'lostpointercapture',e=>{if(touches.has(e.pointerId))endPointer(e);});
+  listenInput(canvas,'lostpointercapture',e=>{if(touches.has(e.pointerId)||octopusDrag?.pointer===e.pointerId)endPointer(e);});
   listenInput(canvas,'contextmenu',e=>e.preventDefault());
   listenInput(canvas,'auxclick',e=>{if(e.button===1)e.preventDefault();});
   listenInput(canvas,'mousedown',e=>{if(e.button===1)e.preventDefault();});
@@ -328,8 +351,9 @@ export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeI
     const mouse=mousePose(smoothPointer,contact,wheel,reduced.matches || clicks.length ? 0 : wheel.grip);
     const box=['box','radio','camera'].includes(skin);
     const oneTypingHand = box || mouseActive;
-    const leftNote = typingTarget(oneTypingHand ? notes : notes.filter(note => note.side === 'left'));
-    const rightNote = oneTypingHand ? null : typingTarget(notes.filter(note => note.side === 'right'));
+    const multiArm=skin==='octopus';
+    const leftNote = multiArm ? null : typingTarget(oneTypingHand ? notes : notes.filter(note => note.side === 'left'));
+    const rightNote = oneTypingHand || multiArm ? null : typingTarget(notes.filter(note => note.side === 'right'));
     const leftRest = box ? {x:240,y:316} : center(keys.get('KeyF'));
     const rightRest = oneTypingHand ? mouse.target : center(keys.get('KeyJ'));
     left = advanceTip(left, leftNote, leftRest, k, dt, now);
@@ -362,11 +386,24 @@ export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeI
     const {dpr,sx,dx,dy}=viewport;
     ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);
     ctx.setTransform(dpr*sx,0,0,dpr*sx,dpr*dx,dpr*dy);
+    const frame=multiArm ? octopus.sample({now,dt,idle:state.idle,reduced:state.reduced,notes,
+      mouse,clicks,wheel,mouseActive,dragging:Boolean(octopusDrag)}) : null;
     ctx.drawImage(plate,48,341,750,175);
     for(const note of notes)if(note.contactAt!==null)drawKey(ctx,note.cap,true);
-    drawPet(ctx,art,state);
-    drawMouse(ctx,art.mouse,mouse,wheel,reduced.matches,mechanical ? contact.depths : null);
-    drawPaws(ctx,art,state);
+    if(frame){
+      drawMouse(ctx,art.mouse,mouse,wheel,state.reduced,contact.depths.map((depth,i)=>depth*frame.mouseDepths[i]));
+      drawOctopus(ctx,art.octopus,frame);
+      for(const {cap,at} of frame.floating){
+        const age=now-at,w=Math.min(45,cap.w),pos=center(cap);
+        ctx.save();ctx.globalAlpha=1-age/430;
+        drawKey(ctx,{...cap,w,x:pos.x-w/2,y:cap.y-9-age*.15},false);
+        ctx.restore();
+      }
+    }else{
+      drawPet(ctx,art,state);
+      drawMouse(ctx,art.mouse,mouse,wheel,state.reduced,mechanical ? contact.depths : null);
+      drawPaws(ctx,art,state);
+    }
     if(onFirstFrame){onFirstFrame();onFirstFrame=null;}
     if(idle>1250&&!held.length&&!clicks.length)report('待机');
     raf=requestAnimationFrame(animate);
@@ -403,10 +440,10 @@ export function mountScene(canvas,{onStatus=()=>{},onFirstFrame,assetUrl,nativeI
   }
   let requestedSkin = skin;
   async function setSkin(value) {
-    if (!['box','radio','camera','fox','bear'].includes(value)) return false;
+    if (!['box','radio','camera','octopus','fox','bear'].includes(value)) return false;
     requestedSkin = value;
     if (!art) await ready;
-    if (value !== skin && (value === 'radio' || value === 'camera')) await art.prepareSkin(value);
+    if (value !== skin && ['radio','camera','octopus'].includes(value)) await art.prepareSkin(value);
     if (!alive || value !== requestedSkin) return false;
     if (value !== skin) { skin = value; dial.reset(); reset(); schedule(); }
     return true;

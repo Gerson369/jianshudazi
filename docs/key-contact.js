@@ -1,5 +1,5 @@
 export const updatePoint=(p,q,k)=>({x:p.x+(q.x-p.x)*k,y:p.y+(q.y-p.y)*k});
-function followHand(hand, target, restingBlend, elapsed, pressingKey) {
+export function followHand(hand, target, restingBlend, elapsed, pressingKey) {
   if (restingBlend === 1) return target;
   if (!pressingKey) return updatePoint(hand, target, restingBlend);
   const distance = Math.hypot(target.x - hand.x, target.y - hand.y);

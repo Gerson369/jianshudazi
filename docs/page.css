@@ -136,6 +136,7 @@ kbd { display: inline-block; padding: 0 5px; font: 600 .9em/1.45 ui-monospace, m
 .portrait { width: 34px; height: 34px; background: url("./art/skins.webp") 0 center / 300% 100% no-repeat; }
 [data-skin="radio"] .portrait { background: url("./art/radio-icon.webp") center / contain no-repeat; }
 [data-skin="camera"] .portrait { background: url("./art/camera-icon.webp") center / contain no-repeat; }
+[data-skin="octopus"] .portrait { background: url("./art/octopus-icon.webp") center / contain no-repeat; }
 [data-skin="fox"] .portrait { background-position-x: 50%; }
 [data-skin="bear"] .portrait { background-position-x: 100%; }
 .skins button:hover { border-color: var(--accent); }

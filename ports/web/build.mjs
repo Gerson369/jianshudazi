@@ -27,7 +27,7 @@ async function inlineModule(file, parents = []) {
 
 const assets = {};
 for (const file of ['body.webp', 'characters.webp', 'mouse.webp', 'paw.webp', 'box-motion.webp',
-  'radio.png', 'camera.png', 'shoulder-hardware.png', 'mechanical-body-parts.png']) {
+  'radio.png', 'camera.png', 'octopus.webp', 'shoulder-hardware.png', 'mechanical-body-parts.png']) {
   const data = await readFile(path.join(root, site, 'art', file));
   assets[file] = 'data:image/' + path.extname(file).slice(1) + ';base64,' + data.toString('base64');
 }

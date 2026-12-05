@@ -106,7 +106,8 @@ export async function loadArt(assetUrl = file => new URL('./art/' + file, import
     }
     return pending.get(name);
   }
-  art.prepareSkin = skin => Promise.all([skin, 'shoulder-hardware', 'mechanical-body-parts'].map(name => load(name, '.png')));
+  art.prepareSkin = skin => skin==='octopus' ? load('octopus','.webp') :
+    Promise.all([skin, 'shoulder-hardware', 'mechanical-body-parts'].map(name => load(name, '.png')));
   const base = ['body', 'characters', 'mouse', 'paw', 'box-motion'].map(name => load(name, '.webp'));
   if (preloadRobots) base.push(art.prepareSkin('radio'), art.prepareSkin('camera'));
   await Promise.all(base);

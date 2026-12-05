@@ -14,7 +14,7 @@
 
 [![机械八爪鱼皮肤、全尺寸键盘和鼠标，点击观看实录](docs/octopus-demo.webp)](https://gerson369.github.io/jianshudazi/#mechanical-octopus)
 
-Windows 版多了一只机械八爪鱼。敲键时它伸爪跟着按，键帽会浮起来，打得快时八只爪会一起忙。把它拖到屏幕另一侧，键盘和鼠标照样留在原位。停手后它会换表情、转圈或打哈欠。[看机械八爪鱼实录](https://gerson369.github.io/jianshudazi/#mechanical-octopus)
+Windows 版多了一只机械八爪鱼。敲键时它伸爪跟着按，键帽会浮起来，打得快时八只爪会一起忙。把它拖到屏幕另一侧，键盘和鼠标照样留在原位。停手后它会换表情、转圈或打哈欠。[在线切换到机械八爪鱼](https://gerson369.github.io/jianshudazi/?skin=octopus#play) · [看 Windows 实录](https://gerson369.github.io/jianshudazi/#mechanical-octopus)
 
 ## Windows 使用方法
 

@@ -1,4 +1,4 @@
-import { mountScene } from './scene.js?rev=10e0b9dc';
+import { mountScene } from './scene.js?rev=25056e48';
 
 import { refreshDownloadCount } from './downloads.js?rev=d63eb606';
 
@@ -27,6 +27,7 @@ const skinNotes = {
   radio: '滚动鼠标给收音机调频。歇一会儿，看看天线怎样收起、伸直，再轻轻晃回来。',
   camera: '滚动鼠标转动机顶拨轮，按住鼠标左键看快门下沉，松开后回弹。',
   box: '左手敲键，右手握鼠标。让工具箱歇一会儿，看看它的提手。',
+  octopus: '敲键时它会伸爪。打快一点，八条爪子会逐个展开。也可以按住球，把它拖到舞台另一侧。',
   fox: '赤狐会用两只爪子打字。动一动鼠标，右爪就会移过去。',
   bear: '奶油熊的两只爪子会跟着按键。边打字边动鼠标时，它会低头看键盘。'
 };
@@ -97,6 +98,8 @@ try {
   scene = mountScene(canvas,{onStatus: text => { status.textContent = text || '等待输入'; }});
   await scene.ready;
   studio.classList.add('ready');
+  if(new URLSearchParams(location.search).get('skin')==='octopus')
+    studio.querySelector('[data-skin="octopus"]')?.click();
 } catch {
   status.textContent = '互动加载失败，请刷新重试';
 }
