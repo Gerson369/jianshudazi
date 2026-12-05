@@ -5,15 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f7f6f2">
   <title>键鼠搭子 · 互动工作台与桌面版下载</title>
-  <meta name="description" content="在网页上敲键盘、拨滚轮，试试收音机、小相机和工具箱的机械手，也可以切换到赤狐和奶油熊。">
+  <meta name="description" content="键鼠搭子是跟着键盘和鼠标动的桌宠。在线看 Windows 机械八爪鱼实录，或在互动工作台试玩其他形象。">
   <link rel="canonical" href="https://gerson369.github.io/jianshudazi/">
   <meta property="og:title" content="键鼠搭子 · 互动工作台">
-  <meta property="og:description" content="敲一下键，看看搭子的手落在哪里。">
-  <meta property="og:image" content="https://gerson369.github.io/jianshudazi/poster.webp">
+  <meta property="og:description" content="敲键、拖动、切换表情，看看 Windows 桌宠机械八爪鱼怎么跟着你动。">
+  <meta property="og:image" content="https://gerson369.github.io/jianshudazi/octopus-demo.webp">
   <link rel="icon" type="image/png" href="./favicon.png">
   <script>if (new URLSearchParams(location.search).get('embed') === '1') document.documentElement.classList.add('embedded');</script>
   <script src="./theme.js?rev=9d6e815f"></script>
-  <link rel="stylesheet" href="./page.css?rev=3ceab7ad">
+  <link rel="stylesheet" href="./page.css?rev=b8ed9e63">
 </head>
 <body>
   <a class="skip" href="#play">跳到互动区</a>
@@ -74,7 +74,7 @@
         <section class="download" aria-labelledby="download-heading">
           <h2 id="download-heading">键鼠搭子</h2>
           <p>随手敲一个键，看搭子伸手去按。这里还可以试玩收音机和小相机，看看天线和快门怎么动。</p>
-          <p>桌面版也能换上收音机或小相机，切到其他应用时照样跟着你打字。赤狐和奶油熊可作为半成品试用。</p>
+          <p>Windows 版可以换成机械八爪鱼，打字时它会伸爪，停下来还会转圈、打哈欠。<a href="#mechanical-octopus">看实录 ↓</a></p>
           <div class="package">
             <div id="download-count" class="download-stat">
               <div class="stat-total"><strong data-download-value>—</strong><span>次</span></div>
@@ -84,8 +84,8 @@
               </div>
             </div>
             <div class="download-action">
-              <a class="get" href="https://github.com/Gerson369/jianshudazi/releases/download/v1.2.13/JianShuDaZi-v1.2.13-windows-x64.zip">下载免安装版 <span aria-hidden="true">↓</span></a>
-              <small>v1.2.13 · Windows x64</small>
+              <a class="get" href="https://github.com/Gerson369/jianshudazi/releases/download/v1.2.14/JianShuDaZi-v1.2.14-windows-x64.zip">下载免安装版 <span aria-hidden="true">↓</span></a>
+              <small>v1.2.14 · Windows x64</small>
             </div>
             <p class="download-hint">解压后打开「键鼠搭子.exe」。右键托盘图标，打开「桌宠设置」。点形象小图标就能看预览，还能换键盘、调大小。<br><a href="./settings-window.png">设置页实拍</a> · <a href="./tray-menu.png">右键菜单实拍</a></p>
             <a class="install-link" href="#install-desktop">安装 macOS 或 Linux 版 ↓</a>
@@ -94,21 +94,39 @@
         </section>
       </aside>
     </div>
+    <section class="details octopus-demo" id="mechanical-octopus" aria-labelledby="octopus-heading">
+      <h2 id="octopus-heading">机械八爪鱼</h2>
+      <div class="octopus-layout">
+        <figure>
+          <video controls muted playsinline preload="none" width="960" height="640" poster="./octopus-demo.webp"
+                 aria-label="键鼠搭子机械八爪鱼无声演示" aria-describedby="octopus-caption">
+            <source src="./octopus-demo.mp4" type="video/mp4">
+            <a href="./octopus-demo.mp4">打开机械八爪鱼演示视频</a>
+          </video>
+          <figcaption id="octopus-caption">Windows 实录 · 打字伸爪、长距离拖动、待机转圈</figcaption>
+        </figure>
+        <div class="octopus-notes">
+          <p>在 Windows 的「桌宠设置」里选择机械八爪鱼。敲一个键，它就伸爪跟着按，键帽也会浮起来。打字够快时，八只爪子会陆续伸出来。</p>
+          <p>把球拖到屏幕左上角，键盘和鼠标可以留在右下角，它照样会伸过去。手停下来，它会换表情、转圈或打哈欠。</p>
+          <p><a href="#resources">下载 Windows 免安装版</a></p>
+        </div>
+      </div>
+    </section>
     <section class="details" id="install-desktop" aria-labelledby="install-heading">
       <h2 id="install-heading">安装 macOS 或 Linux 版</h2>
       <p>在 macOS 菜单栏打开搭子菜单，或在 Linux 上右键点击桌宠，即可切换形象和键盘模板。</p>
-      <p>在终端运行下面这行命令即可安装当前桌面版 v1.2.13。安装程序会识别系统并校验下载文件，以后再运行一次即可更新。</p>
+      <p>在终端运行下面这行命令即可安装当前桌面版 v1.2.14。安装程序会识别系统并校验下载文件，以后再运行一次即可更新。</p>
       <pre class="install-command" tabindex="0" aria-label="macOS 与 Linux 安装命令"><code>curl -fsSL https://gerson369.github.io/jianshudazi/install.sh | sh</code></pre>
       <div class="install-platforms">
         <article>
           <h3>macOS · Intel 和 Apple 芯片</h3>
           <p>适用于 macOS 13.5 或更高版本。应用未经 Apple 公证。首次打开若被拦截，确认来源后，可在「系统设置 → 隐私与安全性」中批准打开。再到「输入监控」允许键鼠搭子，然后重新打开应用。</p>
-          <a href="https://github.com/Gerson369/jianshudazi/releases/download/v1.2.13/JianShuDaZi-macOS-universal.zip">直接下载 macOS 通用包（ZIP）</a>
+          <a href="https://github.com/Gerson369/jianshudazi/releases/download/v1.2.14/JianShuDaZi-macOS-universal.zip">直接下载 macOS 通用包（ZIP）</a>
         </article>
         <article>
           <h3>Linux · amd64 / X11</h3>
           <p>适用于 Ubuntu 22.04 及以上版本或 Debian 12，使用 X11 桌面会话。如果当前是 Wayland，请注销，在登录界面选择 Xorg 或 X11 会话。</p>
-          <a href="https://github.com/Gerson369/jianshudazi/releases/download/v1.2.13/JianShuDaZi-linux-amd64.deb">直接下载 Linux 安装包（DEB）</a>
+          <a href="https://github.com/Gerson369/jianshudazi/releases/download/v1.2.14/JianShuDaZi-linux-amd64.deb">直接下载 Linux 安装包（DEB）</a>
         </article>
       </div>
     </section>

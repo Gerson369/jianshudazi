@@ -345,20 +345,6 @@ namespace Gerson.InputPet {
             Expect(scene.VisibleOctopusArms(time)==0,skin+" all ready claws retract after typing stops");
 
             scene.Reset();
-            scene.ShowOctopusArms();
-            time+=980;scene.Tick();time+=215;scene.Tick();
-            Expect(scene.VisibleOctopusArms(time)==armCount && scene.OctopusContacts==0,
-                skin+" tray showcase opens all claws without fake keyboard contacts");
-            Expect(Enumerable.Range(0,armCount).All(arm=>scene.OctopusGripperSizeAt(arm,time,animate)>LargeGripper),
-                skin+" presents eight large grippers during the showcase");
-            SaveOctopusFrame(scene,folder,stamp+"-showcase",size);
-            time+=500;scene.Tick();
-            Expect(scene.VisibleOctopusArms(time)==armCount && scene.OctopusContacts==0,
-                skin+" showcase keeps all eight claws and leaves the keyboard idle through the motion");
-            SaveOctopusFrame(scene,folder,stamp+"-showcase-late",size);
-            time+=1100;scene.Tick();time+=300;scene.Tick();
-            Expect(scene.VisibleOctopusArms(time)==0,skin+" tray showcase stows every arm at the end");
-            scene.Reset();
 
             string file=Path.Combine(folder,"test-"+stamp+".xml");
             prefs.Save(file);

@@ -6,11 +6,15 @@
 
 **[打开在线体验](https://gerson369.github.io/jianshudazi/)**
 
-**[下载 v1.2.13 · Windows x64](https://github.com/Gerson369/jianshudazi/releases/download/v1.2.13/JianShuDaZi-v1.2.13-windows-x64.zip)** · [安装 macOS / Linux 桌面版](https://gerson369.github.io/jianshudazi/#install-desktop) · [版本记录](CHANGELOG.md)
+**[下载 v1.2.14 · Windows x64](https://github.com/Gerson369/jianshudazi/releases/download/v1.2.14/JianShuDaZi-v1.2.14-windows-x64.zip)** · [安装 macOS / Linux 桌面版](https://gerson369.github.io/jianshudazi/#install-desktop) · [版本记录](CHANGELOG.md)
 
 **形象**　工具箱会松扣开盖，收音机会伸缩天线，小相机会按快门。三个机械搭子都能跟着你敲键、点鼠标。赤狐和奶油熊作为「半成品」提供试用。
 
 三个系统共用同一个发布版本。键盘模板初次使用时跟随本机，之后可以在桌宠的「键盘模板」里跨系统选择全尺寸或无数字区布局。Windows 上也能选用带 ⌘、⌥ 的 Mac 键盘。改动只影响桌宠显示和指尖落点，电脑本身的快捷键照常使用。
+
+[![机械八爪鱼皮肤、全尺寸键盘和鼠标，点击观看实录](docs/octopus-demo.webp)](https://gerson369.github.io/jianshudazi/#mechanical-octopus)
+
+Windows 版多了一只机械八爪鱼。敲键时它伸爪跟着按，键帽会浮起来，打得快时八只爪会一起忙。把它拖到屏幕另一侧，键盘和鼠标照样留在原位。停手后它会换表情、转圈或打哈欠。[看机械八爪鱼实录](https://gerson369.github.io/jianshudazi/#mechanical-octopus)
 
 ## Windows 使用方法
 
@@ -34,10 +38,10 @@
 curl -fsSL https://gerson369.github.io/jianshudazi/install.sh | sh
 ```
 
-| 系统 | 使用说明 | 直接下载 v1.2.13 |
+| 系统 | 使用说明 | 直接下载 v1.2.14 |
 | --- | --- | --- |
-| macOS 13.5 及以上，Intel 或 Apple 芯片 | 应用未经 Apple 公证。首次打开若被系统拦截，核对来源后，可在「系统设置 → 隐私与安全性」批准打开；在「输入监控」允许键鼠搭子后，重新打开应用。 | [macOS 通用 ZIP](https://github.com/Gerson369/jianshudazi/releases/download/v1.2.13/JianShuDaZi-macOS-universal.zip) |
-| Ubuntu 22.04 及以上或 Debian 12，amd64 | 使用 X11 桌面会话。Wayland 用户请注销，在登录界面选择 Xorg 或 X11 会话。 | [Linux DEB](https://github.com/Gerson369/jianshudazi/releases/download/v1.2.13/JianShuDaZi-linux-amd64.deb) |
+| macOS 13.5 及以上，Intel 或 Apple 芯片 | 应用未经 Apple 公证。首次打开若被系统拦截，核对来源后，可在「系统设置 → 隐私与安全性」批准打开；在「输入监控」允许键鼠搭子后，重新打开应用。 | [macOS 通用 ZIP](https://github.com/Gerson369/jianshudazi/releases/download/v1.2.14/JianShuDaZi-macOS-universal.zip) |
+| Ubuntu 22.04 及以上或 Debian 12，amd64 | 使用 X11 桌面会话。Wayland 用户请注销，在登录界面选择 Xorg 或 X11 会话。 | [Linux DEB](https://github.com/Gerson369/jianshudazi/releases/download/v1.2.14/JianShuDaZi-linux-amd64.deb) |
 
 ## 直播与隐私
 

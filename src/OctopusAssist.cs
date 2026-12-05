@@ -2,12 +2,12 @@ using System;
 
 namespace Gerson.InputPet {
     sealed class OctopusAssist {
-        const int TypingGapMs=1150, ReadyHoldMs=1280, ShowStepMs=96, ShowMs=2630;
+        const int TypingGapMs=1150, ReadyHoldMs=1280;
         const int ExtendMs=180, RetractMs=245;
         static readonly int[] RevealOrder={0,3,2,5,4,7,6,1};
         readonly EaseFlag[] arms=new EaseFlag[RevealOrder.Length];
         readonly EaseFlag[] tucks=new EaseFlag[RevealOrder.Length];
-        long lastTap=long.MinValue/2, showStart=long.MinValue/2;
+        long lastTap=long.MinValue/2;
         int taps;
         bool lastFrameVisible;
 
@@ -36,21 +36,8 @@ namespace Gerson.InputPet {
             lastTap=now;
         }
 
-        internal void Show(long now){showStart=now;}
-        internal bool Showing(long now){return now-showStart<ShowMs;}
-
-        internal double DisplayAmount(long now,bool animate){
-            if(!animate)return Showing(now)?1:0;
-            double age=now-showStart;
-            return BoxMotion.Smooth(age/280)*(1-BoxMotion.Smooth((age-ShowMs)/RetractMs));
-        }
-
         internal bool Update(long now,int occupied,int avoidMask,bool animate){
             int visible=taps>=3 && now-lastTap<ReadyHoldMs?taps:0;
-            if(Showing(now)){
-                int staged=animate?1+(int)((now-showStart)/ShowStepMs):arms.Length;
-                visible=Math.Max(visible,Math.Min(arms.Length,staged));
-            }
             int occupiedCount=0;
             for(int arm=0;arm<arms.Length;arm++){
                 int slot=1<<arm;
@@ -87,7 +74,7 @@ namespace Gerson.InputPet {
             Array.Clear(tucks,0,tucks.Length);
             taps=0;
             lastFrameVisible=false;
-            lastTap=showStart=long.MinValue/2;
+            lastTap=long.MinValue/2;
         }
     }
 }

@@ -225,10 +225,10 @@ namespace Gerson.InputPet {
             using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("pet.ico"))
                 trayImage=new System.Drawing.Icon(stream);
             trayMenu=new TrayMenu(()=>Dispatcher.BeginInvoke(new Action(OpenSettings)),TogglePet,
-                ()=>SetPaused(!paused),()=>Dispatcher.BeginInvoke(new Action(scene.ShowOctopusArms)),
+                ()=>SetPaused(!paused),
                 ()=>Dispatcher.BeginInvoke(new Action(()=>CheckUpdate(true))),
                 ()=>{if(settings!=null)settings.Close();Close();});
-            trayMenu.Opening+=(s,e)=>trayMenu.SetState(IsVisible,paused,scene.HasOctopus);
+            trayMenu.Opening+=(s,e)=>trayMenu.SetState(IsVisible,paused);
             tray=new Forms.NotifyIcon{Icon=trayImage,Text=AppInfo.DisplayName+" · 右键设置",ContextMenuStrip=trayMenu,Visible=true};
             tray.DoubleClick+=(s,e)=>Dispatcher.BeginInvoke(new Action(OpenSettings));
         }

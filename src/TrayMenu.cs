@@ -9,13 +9,13 @@ namespace Gerson.InputPet {
     sealed class TrayMenu : Forms.ContextMenuStrip {
         enum Glyph { Settings, Eye, Pause, Play, Refresh, Power }
 
-        readonly Forms.ToolStripMenuItem visibility, pause, showArms, update;
+        readonly Forms.ToolStripMenuItem visibility, pause, update;
         readonly Font menuFont, headingFont, versionFont;
         readonly Bitmap logo;
         float scale=1;
         bool keepUpdateMenuOpen;
 
-        public TrayMenu(Action settings,Action toggle,Action setPaused,Action showcase,Action checkUpdate,Action exit){
+        public TrayMenu(Action settings,Action toggle,Action setPaused,Action checkUpdate,Action exit){
             menuFont=new Font("Microsoft YaHei UI",9.5f);
             headingFont=new Font(menuFont.FontFamily,10,FontStyle.Bold);
             versionFont=new Font(menuFont.FontFamily,8.5f);
@@ -28,8 +28,6 @@ namespace Gerson.InputPet {
             AddAction("桌宠设置…",Glyph.Settings,settings);
             visibility=AddAction("隐藏桌宠",Glyph.Eye,toggle);
             pause=AddAction("暂停键鼠联动",Glyph.Pause,setPaused);
-            showArms=AddAction("展示八爪",Glyph.Play,showcase);
-            showArms.Visible=false;
             Items.Add(new Forms.ToolStripSeparator());
             update=AddAction("检查更新…",Glyph.Refresh,checkUpdate);
             AddAction("退出",Glyph.Power,exit);
@@ -38,12 +36,10 @@ namespace Gerson.InputPet {
             var item=new Forms.ToolStripMenuItem(text){Tag=glyph,AccessibleName=text};
             item.Click+=(s,e)=>action();Items.Add(item);return item;
         }
-        public void SetState(bool shown,bool paused,bool hasOctopus){
+        public void SetState(bool shown,bool paused){
             visibility.AccessibleName=visibility.Text=shown?"隐藏桌宠":"显示桌宠";
             pause.AccessibleName=pause.Text=paused?"继续键鼠联动":"暂停键鼠联动";
             pause.Tag=paused?Glyph.Play:Glyph.Pause;
-            showArms.Available=hasOctopus;
-            showArms.Enabled=shown && !paused;
         }
         internal void SetUpdateStatus(string text,bool busy,string detail=null){
             update.AccessibleName=update.Text=text;

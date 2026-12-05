@@ -17,12 +17,6 @@ namespace Gerson.InputPet {
             new Vector(-85,61),new Vector(90,64),
             new Vector(-56,90),new Vector(56,87)
         };
-        static readonly Vector[] DisplayFan={
-            new Vector(-117,-60),new Vector(104,-46),
-            new Vector(-129,-8),new Vector(129,-13),
-            new Vector(-110,58),new Vector(117,62),
-            new Vector(-69,104),new Vector(82,92)
-        };
         static readonly Vector[] SpinReach={
             new Vector(130,96),new Vector(114,88),
             new Vector(125,103),new Vector(106,85)
@@ -187,23 +181,12 @@ namespace Gerson.InputPet {
             Reset();
         }
 
-        internal void ShowOctopusArms(){
-            if(!HasOctopus || octopusDragging)return;
-            long now=animationTime();
-            bool animate=SystemParameters.ClientAreaAnimation;
-            octopusIdle.Wake(now,animate,OctopusInputHeld);
-            octopusAssist.Show(now);
-            TickOctopus(now,animate);
-            InvalidateVisual();
-        }
-
         OctopusArmVisual ReadyOctopusArm(int arm,Point root,Point centre,OctopusIdlePose pose,long now,bool animate){
-            double show=octopusAssist.DisplayAmount(now,animate);
             double ripple=animate?Math.Sin(now/235.0+arm*.91):0;
             double side=arm%2==0?-1:1;
-            Point target=centre+ReadyFan[arm]+(DisplayFan[arm]-ReadyFan[arm])*show;
-            target.X+=side*ripple*(2.2+show*3.4);
-            target.Y+=ripple*(2.6+show*5.7);
+            Point target=centre+ReadyFan[arm];
+            target.X+=side*ripple*2.2;
+            target.Y+=ripple*2.6;
             double tuck=octopusAssist.TuckAmount(arm,now,animate);
             if(tuck>0){
                 Point raised=centre+new Vector(ReadyFan[arm].X*.85,ReadyFan[arm].Y-28);
@@ -213,9 +196,9 @@ namespace Gerson.InputPet {
             return new OctopusArmVisual{
                 Root=root,Tip=target,Front=octopus.Front(pose.Yaw,arm),Motion=OctopusMotion.Ready,
                 Extension=octopusAssist.Extent(arm,now,animate),
-                Aperture=RelaxedClawAperture+.10*ripple+show*(.17+.09*ripple),
-                Wrist=side*(ripple*(.075+show*.33)-.42*tuck),
-                Flex=.39+show*.37+ripple*(.1+.13*show),GripperSize=RelaxedClawSize
+                Aperture=RelaxedClawAperture+.10*ripple,
+                Wrist=side*(ripple*.075-.42*tuck),
+                Flex=.39+ripple*.1,GripperSize=RelaxedClawSize
             };
         }
 
@@ -422,8 +405,7 @@ namespace Gerson.InputPet {
                 DrawClickRing(dc,mouse.ContactButton,mouse.Button(mouse.ContactButton));
             PositionOctopusArms(centre,pose,mouse,now,animate);
             RenderOctopusArms(dc,false);
-            int expression=octopusAssist.Showing(now)?7:pose.Expression;
-            DrawOctopusHead(dc,centre,OctopusWidth,pose,expression,false);
+            DrawOctopusHead(dc,centre,OctopusWidth,pose,pose.Expression,false);
             RenderOctopusArms(dc,true);
         }
 
